@@ -21,7 +21,8 @@ Linux:
 
   ```bash
   sudo apt install build-essential git git-lfs cmake pkg-config curl zip unzip tar \
-      python3 python3-venv autoconf automake libtool libltdl-dev \
+      autoconf autoconf-archive automake libtool libltdl-dev \
+      bison flex python3 python3-venv \
       libx11-dev libxext-dev libxft-dev libxrandr-dev libxcursor-dev \
       libxfixes-dev libxi-dev libxss-dev libxtst-dev \
       libwayland-dev libxkbcommon-dev libegl1-mesa-dev \
