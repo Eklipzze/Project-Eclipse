@@ -1,5 +1,8 @@
 cmake_minimum_required(VERSION 3.28)
 
+# --- Options ----------------------------------------------------------------
+option(ECLIPSE_BUILD_TESTS "Build the automated tests (downloads doctest)" ON)
+
 # --- vcpkg ------------------------------------------------------------------
 # Use a pinned copy in build/vcpkg rather than whichever one is installed, so
 # every machine builds the same libraries. Must run before project().
@@ -15,6 +18,10 @@ FetchContent_MakeAvailable(vcpkg)
 unset(ENV{VCPKG_ROOT}) # Visual Studio's shell points this at its own older copy
 set(CMAKE_TOOLCHAIN_FILE "${vcpkg_SOURCE_DIR}/scripts/buildsystems/vcpkg.cmake"
     CACHE FILEPATH "vcpkg toolchain")
+
+if(ECLIPSE_BUILD_TESTS)
+    list(APPEND VCPKG_MANIFEST_FEATURES "tests") # adds doctest, see vcpkg.json
+endif()
 
 project(ProjectEclipse VERSION 0.1.0 LANGUAGES C CXX)
 
@@ -51,3 +58,9 @@ add_executable(ProjectEclipse game/main.cpp)
 target_link_libraries(ProjectEclipse PRIVATE eclipse_platform glad SDL3::SDL3)
 eclipse_set_warnings(ProjectEclipse)
 set_property(DIRECTORY PROPERTY VS_STARTUP_PROJECT ProjectEclipse)
+
+# --- Tests ------------------------------------------------------------------
+if(ECLIPSE_BUILD_TESTS)
+    enable_testing()
+    add_subdirectory(tests/unit)
+endif()
