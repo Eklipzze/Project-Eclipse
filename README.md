@@ -29,8 +29,6 @@ Linux:
       libibus-1.0-dev libudev-dev
   ```
 
-> The Linux build has not been tested yet. If a package is missing, please add it here.
-
 You do not need to install vcpkg. The first configure downloads a pinned copy and builds
 the libraries listed in `vcpkg.json`, so it needs an internet connection and takes a few
 minutes.
