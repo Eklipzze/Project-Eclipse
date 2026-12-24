@@ -65,6 +65,15 @@ ctest --preset default
 Unit tests use [doctest](https://github.com/doctest/doctest) and live in `tests/unit`, in a
 folder for each engine part. Add new test files to `tests/unit/CMakeLists.txt`.
 
+The `default` preset builds the tests and the `release` preset does not. To turn them off
+in a `default` build, configure with:
+
+```
+cmake --preset default -DECLIPSE_BUILD_TESTS=OFF
+```
+
+CMake remembers this setting. Use `ON` to turn the tests back on.
+
 ## Layout
 
 | Path | Contents |

@@ -12,7 +12,10 @@
       "name": "release",
       "displayName": "Release",
       "inherits": "default",
-      "cacheVariables": { "CMAKE_BUILD_TYPE": "Release" }
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Release",
+        "ECLIPSE_BUILD_TESTS": "OFF"
+      }
     }
   ],
   "buildPresets": [
