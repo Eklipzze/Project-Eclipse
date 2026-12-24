@@ -22,8 +22,10 @@ Linux:
   ```bash
   sudo apt install build-essential git git-lfs cmake pkg-config curl zip unzip tar \
       python3 python3-venv autoconf automake libtool libltdl-dev \
-      libx11-dev libxft-dev libxext-dev libwayland-dev libxkbcommon-dev libegl1-mesa-dev \
-      libudev-dev
+      libx11-dev libxext-dev libxft-dev libxrandr-dev libxcursor-dev \
+      libxfixes-dev libxi-dev libxss-dev libxtst-dev \
+      libwayland-dev libxkbcommon-dev libegl1-mesa-dev \
+      libibus-1.0-dev libudev-dev
   ```
 
 > The Linux build has not been tested yet. If a package is missing, please add it here.
@@ -95,3 +97,6 @@ The full layout is described in section 13.1 of the Design Document. Empty folde
    ```
 
 4. Open a PR into `main` on GitHub that describes what you changed and how you tested it.
+
+5. Wait for CI. Every PR is built on Windows (MSVC) and Linux (GCC and Clang), and all three
+   builds must pass before merging. If one fails, open its log from the PR's **Checks** tab.
