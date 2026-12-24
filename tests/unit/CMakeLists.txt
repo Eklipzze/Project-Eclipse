@@ -1,0 +1,12 @@
+# Unit tests: fast checks of single parts, with no window needed.
+find_package(doctest CONFIG REQUIRED)
+
+add_executable(eclipse_unit_tests
+    main.cpp
+    platform/os_info_test.cpp
+)
+
+target_link_libraries(eclipse_unit_tests PRIVATE eclipse_platform doctest::doctest)
+eclipse_set_warnings(eclipse_unit_tests)
+
+add_test(NAME unit_tests COMMAND eclipse_unit_tests)

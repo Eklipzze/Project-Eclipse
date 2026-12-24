@@ -51,3 +51,8 @@ add_executable(ProjectEclipse game/main.cpp)
 target_link_libraries(ProjectEclipse PRIVATE eclipse_platform glad SDL3::SDL3)
 eclipse_set_warnings(ProjectEclipse)
 set_property(DIRECTORY PROPERTY VS_STARTUP_PROJECT ProjectEclipse)
+
+
+# --- Tests ------------------------------------------------------------------
+enable_testing()
+add_subdirectory(tests/unit)

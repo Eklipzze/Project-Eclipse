@@ -1,5 +1,5 @@
-# Builds every pull request on Windows and Linux (Design Document 13.3).
-# Still to add: tests, clang-format, clang-tidy and the layer dependency check.
+# Builds and tests every pull request on Windows and Linux (Design Document 13.3).
+# Still to add: clang-format, clang-tidy and the layer dependency check.
 name: CI
 
 on:
@@ -68,3 +68,6 @@ jobs:
 
       - name: Build
         run: cmake --build --preset default
+      
+      - name: Test
+        run: ctest --preset default

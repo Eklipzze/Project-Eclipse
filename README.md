@@ -54,6 +54,17 @@ You should get an empty dark window. Press Escape to close it.
 For an optimized build, use the `release` preset in place of `default`. You can also open the
 folder in Visual Studio, or in VS Code with the CMake Tools extension, and pick a preset there.
 
+## Run the tests
+
+Build first, then run:
+
+```
+ctest --preset default
+```
+
+Unit tests use [doctest](https://github.com/doctest/doctest) and live in `tests/unit`, in a
+folder for each engine part. Add new test files to `tests/unit/CMakeLists.txt`.
+
 ## Layout
 
 | Path | Contents |
