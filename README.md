@@ -21,14 +21,13 @@ Linux:
 
   ```bash
   sudo apt install build-essential git git-lfs cmake pkg-config curl zip unzip tar \
-      python3 python3-venv autoconf automake libtool libltdl-dev \
+      autoconf autoconf-archive automake libtool libltdl-dev \
+      bison flex python3 python3-venv \
       libx11-dev libxext-dev libxft-dev libxrandr-dev libxcursor-dev \
       libxfixes-dev libxi-dev libxss-dev libxtst-dev \
       libwayland-dev libxkbcommon-dev libegl1-mesa-dev \
       libibus-1.0-dev libudev-dev
   ```
-
-> The Linux build has not been tested yet. If a package is missing, please add it here.
 
 You do not need to install vcpkg. The first configure downloads a pinned copy and builds
 the libraries listed in `vcpkg.json`, so it needs an internet connection and takes a few
