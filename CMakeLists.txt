@@ -32,13 +32,22 @@ find_package(SDL3 CONFIG REQUIRED)
 add_library(glad STATIC external/glad/src/gl.c)
 target_include_directories(glad SYSTEM PUBLIC external/glad/include)
 
-# --- Project Eclipse --------------------------------------------------------
-add_executable(ProjectEclipse game/main.cpp)
-target_link_libraries(ProjectEclipse PRIVATE glad SDL3::SDL3)
+# --- Compiler warnings ------------------------------------------------------
+# Every Project Eclipse target calls this, so they all use the same warnings.
+function(eclipse_set_warnings target)
+    if(MSVC)
+        target_compile_options(${target} PRIVATE /W4 /permissive-)
+    else()
+        target_compile_options(${target} PRIVATE -Wall -Wextra -Wpedantic)
+    endif()
+endfunction()
 
-if(MSVC)
-    target_compile_options(ProjectEclipse PRIVATE /W4 /permissive-)
-    set_property(DIRECTORY PROPERTY VS_STARTUP_PROJECT ProjectEclipse)
-else()
-    target_compile_options(ProjectEclipse PRIVATE -Wall -Wextra -Wpedantic)
-endif()
+# --- Engine -----------------------------------------------------------------
+add_subdirectory(engine/platform)
+
+# --- Game -------------------------------------------------------------------
+add_executable(ProjectEclipse game/main.cpp)
+# SDL3 is linked here only until the window code moves into Platform (#8).
+target_link_libraries(ProjectEclipse PRIVATE eclipse_platform glad SDL3::SDL3)
+eclipse_set_warnings(ProjectEclipse)
+set_property(DIRECTORY PROPERTY VS_STARTUP_PROJECT ProjectEclipse)
