@@ -1,3 +1,5 @@
+#include <eclipse/platform/os_info.h>
+
 #include <glad/gl.h>
 
 #include <SDL3/SDL.h>
@@ -57,6 +59,7 @@ int main(int, char**)
     }
     SDL_GL_SetSwapInterval(1); // vsync
 
+    std::printf("Running on %s\n", eclipse::platform::osName());
     std::printf("OpenGL %s | %s\n",
                 reinterpret_cast<const char*>(glGetString(GL_VERSION)),
                 reinterpret_cast<const char*>(glGetString(GL_RENDERER)));
