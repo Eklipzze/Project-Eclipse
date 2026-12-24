@@ -4,35 +4,70 @@
 
 ## Requirements
 
-- Git
-- CMake 3.25+
-- Visual Studio 2022 with the **Desktop development with C++** workload (includes CMake)
+All platforms:
+
+- Git and [Git LFS](https://git-lfs.com) (run `git lfs install` once per machine)
+- CMake 3.28+
 - A GPU and driver supporting OpenGL 4.6
 
-The first configure needs an internet connection to download GLFW.
+Windows:
+
+- Visual Studio 2022 (tested with 17.11) with the **Desktop development with C++** workload (includes CMake)
+
+Linux:
+
+- GCC 13+ or Clang 17+
+- Build tools and the headers SDL3 needs. On Ubuntu or Debian:
+
+  ```bash
+  sudo apt install build-essential git git-lfs cmake pkg-config curl zip unzip tar \
+      python3 python3-venv autoconf automake libtool libltdl-dev \
+      libx11-dev libxft-dev libxext-dev libwayland-dev libxkbcommon-dev libegl1-mesa-dev \
+      libudev-dev
+  ```
+
+> The Linux build has not been tested yet. If a package is missing, please add it here.
+
+You do not need to install vcpkg. The first configure downloads a pinned copy and builds
+the libraries listed in `vcpkg.json`, so it needs an internet connection and takes a few
+minutes.
 
 ## Build and run
 
-From a **Developer PowerShell for VS 2022**:
+On Windows, use a **Developer PowerShell for VS 2022**. The build commands are the same everywhere:
 
-```powershell
-cmake --preset vs2022
-cmake --build --preset debug
-.\build\vs2022\Debug\ProjectEclipse.exe
+```
+cmake --preset default
+cmake --build --preset default
+```
+
+Then run the game:
+
+```
+.\build\default\Debug\ProjectEclipse.exe     # Windows
+./build/default/ProjectEclipse                # Linux
 ```
 
 You should get an empty dark window. Press Escape to close it.
 
-You can also open the folder in Visual Studio, or in VS Code with the CMake Tools
-extension, and select the `vs2022` preset.
+For an optimized build, use the `release` preset in place of `default`. You can also open the
+folder in Visual Studio, or in VS Code with the CMake Tools extension, and pick a preset there.
 
 ## Layout
 
 | Path | Contents |
 | --- | --- |
-| `src/` | Source Code |
+| `engine/` | Engine layers: `platform`, `core`, `resources`, `world` |
+| `game/` | `gameplay` systems, `presentation`, and `main.cpp` |
+| `tools/` | `editor`, `pipeline` and `navbake` |
+| `content/Eclipse/` | Base game content pack |
+| `tests/` | `unit`, `integration` and `benchmarks` |
+| `docs/` | User specification, design document, lore and modding docs |
 | `external/glad/` | Generated OpenGL 4.6 core loader (GLAD 2.0.8); do not edit by hand |
-| `CMakeLists.txt` | Build definition; GLFW is fetched here |
+| `vcpkg.json` | Library list |
+
+The full layout is described in section 13.1 of the Design Document. Empty folders hold a
+`.gitkeep` file so Git tracks them; delete it when you add the first real file.
 
 ## Contributing
 
