@@ -1,0 +1,69 @@
+# Builds every pull request on Windows and Linux (Design Document 13.3).
+# Still to add: tests, clang-format, clang-tidy and the layer dependency check.
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main] # also fills the library cache that pull requests reuse
+
+permissions:
+  contents: read
+
+# A new push to a pull request cancels its older run.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  build:
+    name: ${{ matrix.name }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        # The oldest compilers we support (Design Document, section 3).
+        include:
+          - { name: Windows MSVC, os: windows-2022 }
+          - { name: Linux GCC, os: ubuntu-24.04, cc: gcc-13, cxx: g++-13 }
+          - { name: Linux Clang, os: ubuntu-24.04, cc: clang-17, cxx: clang++-17 }
+    env:
+      VCPKG_DEFAULT_BINARY_CACHE: ${{ github.workspace }}/.vcpkg-cache
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Install Linux packages
+        if: runner.os == 'Linux'
+        # Keep in sync with the Linux requirements in README.md.
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            autoconf automake libtool libltdl-dev \
+            libx11-dev libxext-dev libxft-dev libxrandr-dev libxcursor-dev \
+            libxfixes-dev libxi-dev libxss-dev libxtst-dev \
+            libwayland-dev libxkbcommon-dev libegl1-mesa-dev \
+            libibus-1.0-dev libudev-dev
+
+      - name: Select Linux compiler
+        if: runner.os == 'Linux'
+        run: |
+          echo "CC=${{ matrix.cc }}" >> "$GITHUB_ENV"
+          echo "CXX=${{ matrix.cxx }}" >> "$GITHUB_ENV"
+
+      - name: Cache vcpkg libraries
+        uses: actions/cache@v6
+        with:
+          path: .vcpkg-cache
+          key: vcpkg-${{ matrix.name }}-${{ hashFiles('vcpkg.json', 'CMakeLists.txt') }}
+          restore-keys: vcpkg-${{ matrix.name }}-
+
+      - name: Create cache folder
+        run: cmake -E make_directory .vcpkg-cache
+
+      - name: Configure
+        run: cmake --preset default
+
+      - name: Build
+        run: cmake --build --preset default
