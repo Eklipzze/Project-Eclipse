@@ -5,6 +5,10 @@
 #include <SDL3/SDL.h>
 #include <SDL3/SDL_main.h>
 
+#include <eclipse/platform/window.h>
+
+#include <glad/gl.h>
+
 #include <cstdio>
 
 namespace {
@@ -28,7 +32,8 @@ namespace {
             SDL_WINDOW_OPENGL | SDL_WINDOW_HIDDEN);
         SDL_GLContext context = window ? SDL_GL_CreateContext(window) : nullptr;
 
-        const bool found = context != nullptr;
+        // SDL can return an older context than requested, so check the version too.
+        const bool found = context && gladLoadGL(SDL_GL_GetProcAddress) >= GLAD_MAKE_VERSION(4, 6);
 
         if (context) {
             SDL_GL_DestroyContext(context);
@@ -44,6 +49,10 @@ namespace {
 int main(int argc, char** argv)
 {
     if (!hasOpenGl46()) {
+        if (eclipse::platform::createWindow({}).hasValue()) {
+            std::printf("Failed: createWindow() succeeded without OpenGL 4.6\n");
+            return 1;
+        }
         std::printf("Skipped: this computer has no OpenGL 4.6\n");
         return kSkipped;
     }
