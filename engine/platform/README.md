@@ -10,6 +10,8 @@ Public headers are in `include/eclipse/platform/`.
 | Header | What it does |
 | --- | --- |
 | `os_info.h` | Name of the operating system |
+| `result.h` | `Result<T>`: a value or an error, for functions that can fail |
+| `window.h` | The game window, its display settings and its OpenGL context |
 
 ## Rules
 

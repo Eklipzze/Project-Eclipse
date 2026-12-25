@@ -4,6 +4,8 @@ find_package(doctest CONFIG REQUIRED)
 add_executable(eclipse_unit_tests
     main.cpp
     platform/os_info_test.cpp
+    platform/result_test.cpp
+    platform/window_test.cpp
 )
 
 target_link_libraries(eclipse_unit_tests PRIVATE eclipse_platform doctest::doctest)
