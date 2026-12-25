@@ -1,6 +1,7 @@
 # Platform (Layer 0): hides the differences between Windows and Linux.
 add_library(eclipse_platform STATIC
     src/os_info.cpp
+    src/placeholder_window.cpp
 )
 
 target_include_directories(eclipse_platform PUBLIC include)
