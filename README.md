@@ -49,7 +49,7 @@ Then run the game:
 ./build/default/ProjectEclipse                # Linux
 ```
 
-You should get an empty dark window. Press Escape to close it.
+You should get an empty dark window. Close it with the X button.
 
 For an optimized build, use the `release` preset in place of `default`. You can also open the
 folder in Visual Studio, or in VS Code with the CMake Tools extension, and pick a preset there.
@@ -62,8 +62,10 @@ Build first, then run:
 ctest --preset default
 ```
 
-Unit tests use [doctest](https://github.com/doctest/doctest) and live in `tests/unit`, in a
-folder for each engine part. Add new test files to `tests/unit/CMakeLists.txt`.
+The tests use [doctest](https://github.com/doctest/doctest). Unit tests live in `tests/unit`, in a
+folder for each engine part. Integration tests live in `tests/integration`. They open real windows
+and are skipped on computers without OpenGL 4.6. Add new test files to the `CMakeLists.txt` in
+the same folder.
 
 The `default` preset builds the tests and the `release` preset does not. To turn them off
 in a `default` build, configure with:

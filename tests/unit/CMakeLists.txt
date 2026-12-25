@@ -6,9 +6,10 @@ add_executable(eclipse_unit_tests
     platform/os_info_test.cpp
     platform/result_test.cpp
     platform/window_test.cpp
+    platform/sdl_window_test.cpp
 )
 
-target_link_libraries(eclipse_unit_tests PRIVATE eclipse_platform doctest::doctest)
+target_link_libraries(eclipse_unit_tests PRIVATE eclipse_platform SDL3::SDL3 doctest::doctest)
 eclipse_set_warnings(eclipse_unit_tests)
 
 add_test(NAME unit_tests COMMAND eclipse_unit_tests)

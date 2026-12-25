@@ -54,8 +54,7 @@ add_subdirectory(engine/platform)
 
 # --- Game -------------------------------------------------------------------
 add_executable(ProjectEclipse game/main.cpp)
-# SDL3 is linked here only until the window code moves into Platform (#8).
-target_link_libraries(ProjectEclipse PRIVATE eclipse_platform glad SDL3::SDL3)
+target_link_libraries(ProjectEclipse PRIVATE eclipse_platform glad)
 eclipse_set_warnings(ProjectEclipse)
 set_property(DIRECTORY PROPERTY VS_STARTUP_PROJECT ProjectEclipse)
 
@@ -63,4 +62,5 @@ set_property(DIRECTORY PROPERTY VS_STARTUP_PROJECT ProjectEclipse)
 if(ECLIPSE_BUILD_TESTS)
     enable_testing()
     add_subdirectory(tests/unit)
+    add_subdirectory(tests/integration)
 endif()
