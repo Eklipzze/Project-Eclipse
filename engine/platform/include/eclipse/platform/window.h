@@ -18,6 +18,7 @@ namespace eclipse::platform {
     enum class WindowMode { Windowed, Borderless, Fullscreen };
 
     // How a window should look when it is created.
+    // The resolution follows the same rules as Window::setResolution().
     struct WindowSettings {
         std::string title = "Project Eclipse";
         Size resolution{1280, 720};
@@ -53,10 +54,16 @@ namespace eclipse::platform {
         virtual Size sizeInPixels() const = 0;
 
         virtual WindowMode mode() const = 0;
+
+        // If the new mode does not support the current size, the window
+        // changes to the display's own resolution.
         virtual Result<void> setMode(WindowMode mode) = 0;
 
-        // Resolutions the current display supports without duplicates
+        // Resolutions the current display supports without duplicates, in real pixels
         virtual std::vector<Size> availableResolutions() const = 0;
+
+        // Takes real pixels, like sizeInPixels(). Windowed mode accepts any positive
+        // size. The other modes accept only sizes from availableResolutions().
         virtual Result<void> setResolution(Size resolution) = 0;
 
         // Vsync matches the frame rate to the display to prevent tearing
@@ -68,6 +75,6 @@ namespace eclipse::platform {
     };
 
     // Creates a pretend window that never appears on screen for tests
-    // and for work that does not need to draw. Fails if resolution is not positive
+    // and for work that does not need to draw. Fails if the mode does not support the resolution
     Result<std::unique_ptr<Window>> createPlaceholderWindow(const WindowSettings& settings);
 } // namespace eclipse::platform

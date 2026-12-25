@@ -1,6 +1,7 @@
 #pragma once
 
-#include <cassert>
+#include <cstdio>
+#include <cstdlib>
 #include <optional>
 #include <string>
 #include <utility>
@@ -12,6 +13,17 @@ namespace eclipse::platform {
     struct Error {
         std::string message;
     };
+
+    namespace detail {
+        // Reports a Result that was used wrongly, then stops the program.
+        // Runs in every build, because there is no value to continue with.
+        // Replace with the engine assert once Core has logging.
+        [[noreturn]] inline void stopOnResultMisuse(const std::string& message)
+        {
+            std::fprintf(stderr, "Result misuse: %s\n", message.c_str());
+            std::abort();
+        }
+    } // namespace detail
 
     /*
     *   Holds either a value or an Error. Functions that can fail in normal use
@@ -30,19 +42,25 @@ namespace eclipse::platform {
 
         T& value()
         {
-            assert(hasValue());
+            if (!hasValue()) {
+                detail::stopOnResultMisuse("value() called on an error: " + error().message);
+            }
             return *std::get_if<0>(&m_data);
         }
 
         const T& value() const
         {
-            assert(hasValue());
+            if (!hasValue()) {
+                detail::stopOnResultMisuse("value() called on an error: " + error().message);
+            }
             return *std::get_if<0>(&m_data);
         }
 
         const Error& error() const
         {
-            assert(!hasValue());
+            if (hasValue()) {
+                detail::stopOnResultMisuse("error() called on a success");
+            }
             return *std::get_if<1>(&m_data);
         }
 
@@ -61,7 +79,9 @@ namespace eclipse::platform {
 
         const Error& error() const
         {
-            assert(!hasValue());
+            if (hasValue()) {
+                detail::stopOnResultMisuse("error() called on a success");
+            }
             return *m_error;
         }
 

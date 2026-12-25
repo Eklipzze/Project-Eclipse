@@ -6,6 +6,18 @@ namespace eclipse::platform {
 
     namespace {
 
+        // The resolutions of the pretend display, smallest first.
+        const std::vector<Size> kDisplayResolutions{{1280, 720}, {1920, 1080}, {2560, 1440}};
+
+        bool isSupported(Size resolution, WindowMode mode)
+        {
+            if (mode == WindowMode::Windowed) {
+                return resolution.width > 0 && resolution.height > 0;
+            }
+            return std::find(kDisplayResolutions.begin(), kDisplayResolutions.end(), resolution)
+                != kDisplayResolutions.end();
+        }
+
         class PlaceholderWindow final : public Window {
         public:
             explicit PlaceholderWindow(const WindowSettings& settings) : m_settings(settings) {}
@@ -20,21 +32,23 @@ namespace eclipse::platform {
 
             Result<void> setMode(WindowMode mode) override
             {
+                if (!isSupported(m_settings.resolution, mode)) {
+                    m_settings.resolution = kDisplayResolutions.back();
+                }
                 m_settings.mode = mode;
                 return {};
             }
 
             std::vector<Size> availableResolutions() const override
             {
-                return {{1280, 720}, {1920, 1080}, {2560, 1440}};
+                return kDisplayResolutions;
             }
 
             Result<void> setResolution(Size resolution) override
             {
-                const std::vector<Size> available = availableResolutions();
-                if (std::find(available.begin(), available.end(), resolution) == available.end())
-                    return Error{"The display does not support this resolution"};
-                
+                if (!isSupported(resolution, m_settings.mode)) {
+                    return Error{"The window mode does not support this resolution"};
+                }
                 m_settings.resolution = resolution;
                 return {};
             }
@@ -56,9 +70,8 @@ namespace eclipse::platform {
 
     Result<std::unique_ptr<Window>> createPlaceholderWindow(const WindowSettings& settings)
     {
-        if (settings.resolution.width <= 0 
-        || settings.resolution.height <= 0) {
-            return Error{"Window resolution must be positive"};
+        if (!isSupported(settings.resolution, settings.mode)) {
+            return Error{"The window mode does not support this resolution"};
         }
         return std::unique_ptr<Window>(
             std::make_unique<PlaceholderWindow>(settings)

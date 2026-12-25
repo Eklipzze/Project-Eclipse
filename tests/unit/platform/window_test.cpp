@@ -53,21 +53,53 @@ TEST_CASE("Placeholder window changes mode and vsync")
     CHECK_FALSE(window->vsync());
 }
 
-TEST_CASE("Placeholder window accepts every resolution it lists")
+TEST_CASE("Placeholder window accepts every resolution it lists in every mode")
 {
     const std::unique_ptr<Window> window = makeWindow();
 
-    for (const Size resolution : window->availableResolutions()) {
-        CHECK(window->setResolution(resolution).hasValue());
-        CHECK(window->sizeInPixels() == resolution);
+    for (const WindowMode mode : {WindowMode::Windowed, WindowMode::Borderless, WindowMode::Fullscreen}) {
+        REQUIRE(window->setMode(mode).hasValue());
+
+        for (const Size resolution : window->availableResolutions()) {
+            CHECK(window->setResolution(resolution).hasValue());
+            CHECK(window->sizeInPixels() == resolution);
+        }
     }
 }
 
-TEST_CASE("Placeholder window keeps its resolution when a change fails")
+TEST_CASE("Placeholder window accepts any positive size in windowed mode")
 {
-    const std::unique_ptr<Window> window = makeWindow();
+    WindowSettings settings;
+    settings.resolution = {800, 600};
+    const std::unique_ptr<Window> window = makeWindow(settings);
+
+    CHECK(window->setResolution({800, 600}).hasValue());
+    CHECK(window->setResolution({1600, 900}).hasValue());
+    CHECK(window->sizeInPixels() == Size{1600, 900});
+    CHECK_FALSE(window->setResolution({1600, 0}).hasValue());
+    CHECK(window->sizeInPixels() == Size{1600, 900});
+}
+
+TEST_CASE("Placeholder window rejects an unlisted resolution in fullscreen")
+{
+    WindowSettings settings;
+    settings.mode = WindowMode::Fullscreen;
+    const std::unique_ptr<Window> window = makeWindow(settings);
     const Size before = window->sizeInPixels();
 
-    CHECK_FALSE(window->setResolution({123, 456}).hasValue());
+    CHECK_FALSE(window->setResolution({800, 600}).hasValue());
     CHECK(window->sizeInPixels() == before);
+
+    settings.resolution = {800, 600};
+    CHECK_FALSE(createPlaceholderWindow(settings).hasValue());
+}
+
+TEST_CASE("Placeholder window uses the display's resolution if fullscreen does not support its size")
+{
+    WindowSettings settings;
+    settings.resolution = {800, 600};
+    const std::unique_ptr<Window> window = makeWindow(settings);
+
+    CHECK(window->setMode(WindowMode::Fullscreen).hasValue());
+    CHECK(window->sizeInPixels() == Size{2560, 1440});
 }
