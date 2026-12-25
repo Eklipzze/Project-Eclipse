@@ -74,6 +74,10 @@ namespace eclipse::platform {
         virtual GlLoader glLoader() const = 0;
     };
 
+    // Open the real game window with an OpenGL 4.6 core context
+    // which is a debug context in Debug builds. Keep only one open at a time
+    Result<std::unique_ptr<Window>> createWindow(const WindowSettings& settings);
+
     // Creates a pretend window that never appears on screen for tests
     // and for work that does not need to draw. Fails if the mode does not support the resolution
     Result<std::unique_ptr<Window>> createPlaceholderWindow(const WindowSettings& settings);

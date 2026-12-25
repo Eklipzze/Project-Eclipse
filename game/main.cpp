@@ -1,12 +1,12 @@
 #include <eclipse/platform/os_info.h>
+#include <eclipse/platform/window.h>
 
 #include <glad/gl.h>
 
-#include <SDL3/SDL.h>
-#include <SDL3/SDL_main.h>
-
 #include <cstdio>
 #include <cstdlib>
+#include <memory>
+#include <utility>
 
 namespace {
 
@@ -20,46 +20,26 @@ void GLAD_API_PTR onGlDebugMessage(GLenum, GLenum, GLuint id, GLenum severity, G
 }
 #endif
 
-int fail(const char* what)
-{
-    std::fprintf(stderr, "%s: %s\n", what, SDL_GetError());
-    SDL_Quit(); // also destroys any open window
-    return EXIT_FAILURE;
-}
-
 } // namespace
 
-int main(int, char**)
+int main()
 {
-    if (!SDL_Init(SDL_INIT_VIDEO)) {
-        return fail("Failed to start SDL");
+    namespace platform = eclipse::platform;
+
+    auto created = platform::createWindow({});
+    if (!created.hasValue()) {
+        std::fprintf(stderr, "%s\n", created.error().message.c_str());
+        return EXIT_FAILURE;
+    }
+    const std::unique_ptr<platform::Window> window = std::move(created.value());
+
+    // The OpenGL calls below move into the Render Device once it exists.
+    if (!gladLoadGL(window->glLoader())) {
+        std::fprintf(stderr, "Failed to load OpenGL functions\n");
+        return EXIT_FAILURE;
     }
 
-    SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION, 4);
-    SDL_GL_SetAttribute(SDL_GL_CONTEXT_MINOR_VERSION, 6);
-    SDL_GL_SetAttribute(SDL_GL_CONTEXT_PROFILE_MASK, SDL_GL_CONTEXT_PROFILE_CORE);
-    SDL_GL_SetAttribute(SDL_GL_DEPTH_SIZE, 24);
-#ifndef NDEBUG
-    SDL_GL_SetAttribute(SDL_GL_CONTEXT_FLAGS, SDL_GL_CONTEXT_DEBUG_FLAG);
-#endif
-
-    SDL_Window* window = SDL_CreateWindow(
-        "Project Eclipse", 1280, 720,
-        SDL_WINDOW_OPENGL | SDL_WINDOW_RESIZABLE | SDL_WINDOW_HIGH_PIXEL_DENSITY);
-    if (!window) {
-        return fail("Failed to create the window");
-    }
-
-    SDL_GLContext context = SDL_GL_CreateContext(window);
-    if (!context) {
-        return fail("Failed to create an OpenGL 4.6 context");
-    }
-    if (!gladLoadGL(SDL_GL_GetProcAddress)) {
-        return fail("Failed to load OpenGL functions");
-    }
-    SDL_GL_SetSwapInterval(1); // vsync
-
-    std::printf("Running on %s\n", eclipse::platform::osName());
+    std::printf("Running on %s\n", platform::osName());
     std::printf("OpenGL %s | %s\n",
                 reinterpret_cast<const char*>(glGetString(GL_VERSION)),
                 reinterpret_cast<const char*>(glGetString(GL_RENDERER)));
@@ -74,35 +54,16 @@ int main(int, char**)
     glEnable(GL_DEPTH_TEST);
     glClearColor(0.05f, 0.04f, 0.08f, 1.0f);
 
-    bool running = true;
-    while (running) {
-        SDL_Event event;
-        while (SDL_PollEvent(&event)) {
-            switch (event.type) {
-            case SDL_EVENT_QUIT:
-                running = false;
-                break;
-            case SDL_EVENT_KEY_DOWN:
-                if (event.key.key == SDLK_ESCAPE) {
-                    running = false;
-                }
-                break;
-            case SDL_EVENT_WINDOW_PIXEL_SIZE_CHANGED:
-                glViewport(0, 0, event.window.data1, event.window.data2);
-                break;
-            default:
-                break;
-            }
-        }
+    while (!window->closeRequested()) {
+        window->processEvents();
 
+        const platform::Size size = window->sizeInPixels();
+        glViewport(0, 0, size.width, size.height);
         glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
         // Rendering goes here.
 
-        SDL_GL_SwapWindow(window);
+        window->swapBuffers();
     }
 
-    SDL_GL_DestroyContext(context);
-    SDL_DestroyWindow(window);
-    SDL_Quit();
     return EXIT_SUCCESS;
 }
