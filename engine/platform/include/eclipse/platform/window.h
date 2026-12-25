@@ -18,7 +18,8 @@ namespace eclipse::platform {
     enum class WindowMode { Windowed, Borderless, Fullscreen };
 
     // How a window should look when it is created.
-    // The resolution follows the same rules as Window::setResolution().
+    // Fullscreen needs a resolution from Window::availableResolutions(). In Borderless
+    // mode, the resolution is the size the window gets when it changes to Windowed.
     struct WindowSettings {
         std::string title = "Project Eclipse";
         Size resolution{1280, 720};
@@ -55,15 +56,19 @@ namespace eclipse::platform {
 
         virtual WindowMode mode() const = 0;
 
-        // If the new mode does not support the current size, the window
-        // changes to the display's own resolution.
+        // Windowed restores the size and position the window had before, but some
+        // systems do not allow restoring the position.
+        // Borderless fills the display at the display's own resolution.
+        // Fullscreen keeps the current size if the display supports it, and
+        // otherwise uses the display's own resolution.
         virtual Result<void> setMode(WindowMode mode) = 0;
 
         // Resolutions the current display supports without duplicates, in real pixels
         virtual std::vector<Size> availableResolutions() const = 0;
 
-        // Takes real pixels, like sizeInPixels(). Windowed mode accepts any positive
-        // size. The other modes accept only sizes from availableResolutions().
+        // Takes real pixels, like sizeInPixels(). Windowed accepts any positive size.
+        // Fullscreen accepts only sizes from availableResolutions(). Borderless
+        // always fails, because it uses the display's own resolution.
         virtual Result<void> setResolution(Size resolution) = 0;
 
         // Vsync matches the frame rate to the display to prevent tearing

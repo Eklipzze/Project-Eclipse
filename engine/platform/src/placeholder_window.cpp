@@ -11,7 +11,7 @@ namespace eclipse::platform {
 
         bool isSupported(Size resolution, WindowMode mode)
         {
-            if (mode == WindowMode::Windowed) {
+            if (mode != WindowMode::Fullscreen) {
                 return resolution.width > 0 && resolution.height > 0;
             }
             return std::find(kDisplayResolutions.begin(), kDisplayResolutions.end(), resolution)
@@ -20,7 +20,13 @@ namespace eclipse::platform {
 
         class PlaceholderWindow final : public Window {
         public:
-            explicit PlaceholderWindow(const WindowSettings& settings) : m_settings(settings) {}
+            explicit PlaceholderWindow(const WindowSettings& settings) 
+                : m_settings(settings), m_windowedSize(settings.resolution) 
+            {
+                if (settings.mode == WindowMode::Borderless) {
+                    m_settings.resolution = kDisplayResolutions.back();
+                }
+            }
 
             void processEvents() override {}
             bool closeRequested() const override {  return false;  }
@@ -32,7 +38,13 @@ namespace eclipse::platform {
 
             Result<void> setMode(WindowMode mode) override
             {
-                if (!isSupported(m_settings.resolution, mode)) {
+                if (m_settings.mode == WindowMode::Windowed) {
+                    m_windowedSize = m_settings.resolution;
+                }
+
+                if (mode == WindowMode::Windowed) {
+                    m_settings.resolution = m_windowedSize;
+                } else if (mode == WindowMode::Borderless || !isSupported(m_settings.resolution, mode)) {
                     m_settings.resolution = kDisplayResolutions.back();
                 }
                 m_settings.mode = mode;
@@ -46,6 +58,9 @@ namespace eclipse::platform {
 
             Result<void> setResolution(Size resolution) override
             {
+                if (m_settings.mode == WindowMode::Borderless) {
+                    return Error{"Borderless mode always uses the display's own resolution"};
+                }
                 if (!isSupported(resolution, m_settings.mode)) {
                     return Error{"The window mode does not support this resolution"};
                 }
@@ -64,7 +79,8 @@ namespace eclipse::platform {
             GlLoader glLoader() const override {  return nullptr;  }
 
         private:
-            WindowSettings m_settings;
+            WindowSettings m_settings;  // the resolution is the current size
+            Size m_windowedSize;        // restored when changing back to Windowed
         };
     } // namespace
 
