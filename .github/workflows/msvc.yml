@@ -1,0 +1,120 @@
+# Runs Microsoft's C++ code analysis and shows the findings in the
+# repository's Security tab under Code scanning.
+#
+# The analysis action is made by Microsoft, not GitHub:
+# https://github.com/microsoft/msvc-code-analysis-action
+
+name: Microsoft C++ Code Analysis
+
+on:
+  push:
+    branches: [ "main" ]
+  pull_request:
+    branches: [ "main" ]
+  schedule:
+    - cron: '36 3 * * 6'
+
+env:
+  # The build folder the "default" preset uses (see CMakePresets.json).
+  build: '${{ github.workspace }}/build/default'
+
+permissions:
+  contents: read
+
+jobs:
+  analyze:
+    permissions:
+      contents: read # for actions/checkout to fetch code
+      security-events: write # for github/codeql-action/upload-sarif to upload SARIF results
+      actions: read # only required for a private repository by github/codeql-action/upload-sarif to get the Action run status
+    name: Analyze
+    # Same Windows image as the main CI, so the library cache below can be shared.
+    runs-on: windows-2022
+    env:
+      VCPKG_DEFAULT_BINARY_CACHE: ${{ github.workspace }}/.vcpkg-cache
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      # Reuses the libraries the main CI's Windows job already built (ci.yml).
+      - name: Cache vcpkg libraries
+        uses: actions/cache@v6
+        with:
+          path: .vcpkg-cache
+          key: vcpkg-Windows MSVC-${{ hashFiles('vcpkg.json', 'CMakeLists.txt') }}
+          restore-keys: vcpkg-Windows MSVC-
+
+      - name: Create cache folder
+        run: cmake -E make_directory .vcpkg-cache
+
+      - name: Configure CMake
+        run: cmake --preset default
+
+      - name: Run MSVC Code Analysis
+        uses: microsoft/msvc-code-analysis-action@04825f6d9e00f87422d6bf04e1a38b1f3ed60d99
+        # Provide a unique ID to access the sarif output path
+        id: run-analysis
+        with:
+          cmakeBuildDirectory: ${{ env.build }}
+          # Ruleset file that will determine what checks will be run
+          ruleset: NativeRecommendedRules.ruleset
+          # Only analyze our own code, not GLAD's generated code or vcpkg's libraries.
+          ignoredPaths: ${{ github.workspace }}/external;${{ github.workspace }}/build
+
+      # MSVC writes one SARIF run per source file, but GitHub only accepts one run
+      # per category (and at most 20 runs per file). Merge them into a single run.
+      - name: Merge SARIF runs
+        shell: python
+        env:
+          SARIF_FILE: ${{ steps.run-analysis.outputs.sarif }}
+        run: |
+          import json, os
+
+          path = os.environ["SARIF_FILE"]
+          with open(path, encoding="utf-8-sig") as file:
+              sarif = json.load(file)
+
+          runs = sarif.get("runs", [])
+          if len(runs) > 1:
+              merged, rules, results = runs[0], {}, []
+              for run in runs:
+                  for rule in run.get("tool", {}).get("driver", {}).get("rules", []) or []:
+                      rules.setdefault(rule.get("id"), rule)
+                  results.extend(run.get("results", []) or [])
+
+              # Indexes point into each run's own lists, so they are wrong after merging.
+              # Results keep their ruleId and file path, which GitHub uses instead.
+              def strip_indexes(node):
+                  if isinstance(node, dict):
+                      node.pop("ruleIndex", None)
+                      if isinstance(node.get("artifactLocation"), dict):
+                          node["artifactLocation"].pop("index", None)
+                      for value in node.values():
+                          strip_indexes(value)
+                  elif isinstance(node, list):
+                      for value in node:
+                          strip_indexes(value)
+
+              strip_indexes(results)
+              merged.setdefault("tool", {}).setdefault("driver", {})["rules"] = list(rules.values())
+              merged["results"] = results
+              merged.pop("artifacts", None)
+              sarif["runs"] = [merged]
+
+          with open(path, "w", encoding="utf-8") as file:
+              json.dump(sarif, file)
+          print(f"Merged {len(runs)} SARIF runs into 1 ({len(sarif['runs'][0].get('results', []))} results)")
+
+      # Upload SARIF file to GitHub Code Scanning Alerts
+      - name: Upload SARIF to GitHub
+        uses: github/codeql-action/upload-sarif@v4
+        with:
+          sarif_file: ${{ steps.run-analysis.outputs.sarif }}
+
+      # Upload SARIF file as an Artifact to download and view
+      # - name: Upload SARIF as an Artifact
+      #   uses: actions/upload-artifact@v4
+      #   with:
+      #     name: sarif-file
+      #     path: ${{ steps.run-analysis.outputs.sarif }}
