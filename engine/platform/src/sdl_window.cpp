@@ -68,12 +68,14 @@ namespace eclipse::platform {
                 if (!m_context) {
                     return sdlError("Failed to create an OpenGL 4.6 context");
                 }
-
                 
                 // Without a proper graphics driver, Windows gives an OpenGL 1.1 context
                 // instead of failing. Only 4.6 has this function, so look for it.
+                // This is not a full version check: on Linux the lookup always succeeds,
+                // but there SDL already fails above if 4.6 is missing.
                 if (!SDL_GL_GetProcAddress("glSpecializeShader")) {
-                    return Error{"This computer does not support OpenGL 4.6"};
+                    return Error{"This computer does not support OpenGL 4.6. "
+                                 "Updating the graphics driver may help"};
                 }
 
                 // Some drivers refuse to change vsync. The game can still run without it

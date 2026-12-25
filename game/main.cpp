@@ -34,8 +34,10 @@ int main()
     const std::unique_ptr<platform::Window> window = std::move(created.value());
 
     // The OpenGL calls below move into the Render Device once it exists.
-    if (!gladLoadGL(window->glLoader())) {
-        std::fprintf(stderr, "Failed to load OpenGL functions\n");
+        const int glVersion = gladLoadGL(window->glLoader());
+    if (glVersion < GLAD_MAKE_VERSION(4, 6)) {
+        std::fprintf(stderr, "OpenGL 4.6 is required, but this computer has %d.%d\n",
+                     GLAD_VERSION_MAJOR(glVersion), GLAD_VERSION_MINOR(glVersion));
         return EXIT_FAILURE;
     }
 
