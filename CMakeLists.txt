@@ -19,6 +19,9 @@ unset(ENV{VCPKG_ROOT}) # Visual Studio's shell points this at its own older copy
 set(CMAKE_TOOLCHAIN_FILE "${vcpkg_SOURCE_DIR}/scripts/buildsystems/vcpkg.cmake"
     CACHE FILEPATH "vcpkg toolchain")
 
+# Our own library settings for Linux. Windows uses vcpkg's normal ones.
+set(VCPKG_OVERLAY_TRIPLETS "${CMAKE_SOURCE_DIR}/cmake/triplets")
+
 if(ECLIPSE_BUILD_TESTS)
     list(APPEND VCPKG_MANIFEST_FEATURES "tests") # adds doctest, see vcpkg.json
 endif()

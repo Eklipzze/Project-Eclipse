@@ -5,6 +5,7 @@
 #include <SDL3/SDL.h>
 #include <SDL3/SDL_main.h>
 
+#include <cmath>
 #include <utility>
 
 namespace eclipse::platform {
@@ -15,6 +16,14 @@ namespace eclipse::platform {
         Error sdlError(const std::string& message)
         {
             return Error{message + ": " + SDL_GetError()};
+        }
+
+        Size pixelSize(const SDL_DisplayMode& mode)
+        {
+            return {static_cast<int>(std::lround(mode.w
+                * mode.pixel_density)), static_cast<int>(std::lround(mode.h
+                * mode.pixel_density))
+            };
         }
 
         class SdlWindow final : public Window {
@@ -58,7 +67,7 @@ namespace eclipse::platform {
                     settings.title.c_str(),
                     settings.resolution.width,
                     settings.resolution.height,
-                    SDL_WINDOW_OPENGL | SDL_WINDOW_RESIZABLE | SDL_WINDOW_HIGH_PIXEL_DENSITY
+                    SDL_WINDOW_OPENGL | SDL_WINDOW_RESIZABLE | SDL_WINDOW_HIGH_PIXEL_DENSITY | SDL_WINDOW_HIDDEN
                 );
                 if (!m_window) {
                     return sdlError("Failed to create window");
@@ -81,6 +90,19 @@ namespace eclipse::platform {
                 // Some drivers refuse to change vsync. The game can still run without it
                 const bool vsyncSet = SDL_GL_SetSwapInterval(settings.vsync ? 1 : 0);
                 m_vsync = settings.vsync && vsyncSet;
+
+                
+                SDL_DisplayMode displayMode;
+                if (settings.mode == WindowMode::Fullscreen
+                    && !findDisplayMode(settings.resolution, displayMode)) {
+                    return Error{"The display does not support this fullscreen resolution"};
+                }
+
+                SDL_ShowWindow(m_window);
+                if (settings.mode != WindowMode::Windowed) {
+                    return changeMode(settings.mode, settings.resolution);
+                }
+
                 return {};
             }
 
@@ -110,11 +132,23 @@ namespace eclipse::platform {
                 return size;
             }
 
-            // TODO(#9): borderless and fullscreen modes.
-            WindowMode mode() const override { return WindowMode::Windowed; }
-            Result<void> setMode(WindowMode) override
+            // Asks SDL instead of remembering the mode, because the system can change it too.
+            WindowMode mode() const override
             {
-                return Error{"Changing the window mode is not supported yet"};
+                if ((SDL_GetWindowFlags(m_window) & SDL_WINDOW_FULLSCREEN) == 0) {
+                    return WindowMode::Windowed;
+                }
+                // SDL uses "fullscreen without a display mode" for borderless.
+                return SDL_GetWindowFullscreenMode(m_window) ? WindowMode::Fullscreen
+                                                             : WindowMode::Borderless;
+            }
+
+            Result<void> setMode(WindowMode newMode) override
+            {
+                if (newMode == mode()) {
+                    return {};
+                }
+                return changeMode(newMode, sizeInPixels());
             }
 
             // TODO(#10): resolution list and changes.
@@ -134,6 +168,55 @@ namespace eclipse::platform {
             GlLoader glLoader() const override { return SDL_GL_GetProcAddress; }
 
         private:
+            // Finds the display mode with exactly this size in real pixels.
+            bool findDisplayMode(Size size, SDL_DisplayMode& found) const
+            {
+                const SDL_DisplayID display = SDL_GetDisplayForWindow(m_window);
+                return SDL_GetClosestFullscreenDisplayMode(
+                           display, size.width, size.height, 0.0f, true, &found)
+                    && pixelSize(found) == size;
+            }
+
+            // The resolution is only used for Fullscreen.
+            Result<void> changeMode(WindowMode newMode, Size resolution)
+            {
+                SDL_DisplayMode displayMode{};
+                if (newMode == WindowMode::Fullscreen && !findDisplayMode(resolution, displayMode)) {
+                    const SDL_DisplayMode* desktop =
+                        SDL_GetDesktopDisplayMode(SDL_GetDisplayForWindow(m_window));
+                    if (!desktop || !findDisplayMode(pixelSize(*desktop), displayMode)) {
+                        return Error{"The display has no usable fullscreen resolution"};
+                    }
+                }
+
+                const WindowMode oldMode = mode();
+                const SDL_DisplayMode* current = SDL_GetWindowFullscreenMode(m_window);
+                const SDL_DisplayMode oldDisplayMode = current ? *current : SDL_DisplayMode{};
+
+                if (!applyMode(newMode, displayMode)) {
+                    const Error error = sdlError("Failed to change the window mode");
+                    applyMode(oldMode, oldDisplayMode);
+                    return error;
+                }
+                return {};
+            }
+
+            // Returns false, with a message in SDL_GetError(), if the mode did not change.
+            bool applyMode(WindowMode newMode, const SDL_DisplayMode& displayMode)
+            {
+                if (newMode != WindowMode::Windowed
+                && !SDL_SetWindowFullscreenMode(
+                    m_window, newMode == WindowMode::Fullscreen ? &displayMode : nullptr)) {
+                    return false;
+                }
+                // SDL restores the windowed size and position by itself.
+                if (!SDL_SetWindowFullscreen(m_window, newMode != WindowMode::Windowed)) {
+                    return false;
+                }
+                SDL_SyncWindow(m_window); // some systems change the mode a moment later
+                return mode() == newMode || SDL_SetError("the system did not allow it");
+            }
+
             bool m_videoStarted = false;
             SDL_Window* m_window = nullptr;
             SDL_GLContext m_context = nullptr;
@@ -146,9 +229,6 @@ namespace eclipse::platform {
     {
         if (settings.resolution.width <= 0 || settings.resolution.height <= 0) {
             return Error{"The window resolution must be positive"};
-        }
-        if (settings.mode != WindowMode::Windowed) {
-            return Error{"Only windowed mode is supported so far"}; // TODO(#9)
         }
 
         auto window = std::make_unique<SdlWindow>();

@@ -87,6 +87,7 @@ CMake remembers this setting. Use `ON` to turn the tests back on.
 | `tests/` | `unit`, `integration` and `benchmarks` |
 | `docs/` | User specification, design document, lore and modding docs |
 | `external/glad/` | Generated OpenGL 4.6 core loader (GLAD 2.0.8); do not edit by hand |
+| `cmake/triplets/` | Library build settings for Linux |
 | `vcpkg.json` | Library list |
 
 The full layout is described in section 13.1 of the Design Document. Empty folders hold a

@@ -22,13 +22,13 @@ TEST_CASE("Placeholder window starts with the settings it was given")
 {
     WindowSettings settings;
     settings.resolution = {1920, 1080};
-    settings.mode = WindowMode::Borderless;
+    settings.mode = WindowMode::Fullscreen;
     settings.vsync = false;
 
     const std::unique_ptr<Window> window = makeWindow(settings);
 
     CHECK(window->sizeInPixels() == Size{1920, 1080});
-    CHECK(window->mode() == WindowMode::Borderless);
+    CHECK(window->mode() == WindowMode::Fullscreen);
     CHECK_FALSE(window->vsync());
     CHECK_FALSE(window->closeRequested());
     CHECK(window->glLoader() == nullptr);
@@ -53,11 +53,11 @@ TEST_CASE("Placeholder window changes mode and vsync")
     CHECK_FALSE(window->vsync());
 }
 
-TEST_CASE("Placeholder window accepts every resolution it lists in every mode")
+TEST_CASE("Placeholder window accepts every resolution it lists")
 {
     const std::unique_ptr<Window> window = makeWindow();
 
-    for (const WindowMode mode : {WindowMode::Windowed, WindowMode::Borderless, WindowMode::Fullscreen}) {
+    for (const WindowMode mode : {WindowMode::Windowed, WindowMode::Fullscreen}) {
         REQUIRE(window->setMode(mode).hasValue());
 
         for (const Size resolution : window->availableResolutions()) {
@@ -102,4 +102,34 @@ TEST_CASE("Placeholder window uses the display's resolution if fullscreen does n
 
     CHECK(window->setMode(WindowMode::Fullscreen).hasValue());
     CHECK(window->sizeInPixels() == Size{2560, 1440});
+}
+
+TEST_CASE("Placeholder window restores its windowed size")
+{
+    for (const WindowMode mode : {WindowMode::Borderless, WindowMode::Fullscreen}) {
+        WindowSettings settings;
+        settings.resolution = {800, 600};
+        const std::unique_ptr<Window> window = makeWindow(settings);
+
+        CHECK(window->setMode(mode).hasValue());
+        CHECK(window->sizeInPixels() == Size{2560, 1440});
+
+        CHECK(window->setMode(WindowMode::Windowed).hasValue());
+        CHECK(window->sizeInPixels() == Size{800, 600});
+    }
+}
+
+TEST_CASE("Placeholder window always fills the display in borderless mode")
+{
+    WindowSettings settings;
+    settings.resolution = {800, 600};
+    settings.mode = WindowMode::Borderless;
+    const std::unique_ptr<Window> window = makeWindow(settings);
+
+    CHECK(window->sizeInPixels() == Size{2560, 1440});
+    CHECK_FALSE(window->setResolution({1920, 1080}).hasValue());
+    CHECK(window->sizeInPixels() == Size{2560, 1440});
+
+    CHECK(window->setMode(WindowMode::Windowed).hasValue());
+    CHECK(window->sizeInPixels() == Size{800, 600});
 }
