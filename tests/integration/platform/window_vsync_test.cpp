@@ -35,7 +35,8 @@ namespace {
 
 TEST_CASE("Window starts with vsync on or off")
 {
-    CHECK(openWindow(true)->vsync() == driverHasVsync());
+    const bool supported = driverHasVsync();
+    CHECK(openWindow(true)->vsync() ==  supported);
     CHECK_FALSE(openWindow(false)->vsync());
 }
 
@@ -45,7 +46,10 @@ TEST_CASE("Window turns vsync on and off while running")
     const std::unique_ptr<Window> window = openWindow(true);
 
     for (const bool enabled : {false, true, false}) {
-        CHECK(window->setVsync(enabled).hasValue() == supported);
+        const Result<void> changed = window->setVsync(enabled);
+        if (enabled) { // drivers without vsync may still accept turning it off
+            CHECK(changed.hasValue() == supported);
+        }
         CHECK(window->vsync() == (enabled && supported));
 
         window->swapBuffers();

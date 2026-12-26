@@ -34,6 +34,7 @@ namespace eclipse::platform {
     /*
     * The game window and its OpenGL context.
     * If a set function fails, the old setting stays in use.
+    * Use it only on the thread that created it, while its OpenGL context is the current one.
     * 
     * Implements: NF-01, PF-45
     */
