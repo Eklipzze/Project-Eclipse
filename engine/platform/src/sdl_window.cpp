@@ -87,9 +87,9 @@ namespace eclipse::platform {
                                  "Updating the graphics driver may help"};
                 }
 
-                // Some drivers refuse to change vsync. The game can still run without it
-                const bool vsyncSet = SDL_GL_SetSwapInterval(settings.vsync ? 1 : 0);
-                m_vsync = settings.vsync && vsyncSet;
+                // Some drivers refuse to change vsync. The game can still run, and
+                // vsync() tells which setting is really in use.
+                SDL_GL_SetSwapInterval(settings.vsync ? 1 : 0);
 
                 
                 SDL_DisplayMode displayMode;
@@ -158,11 +158,19 @@ namespace eclipse::platform {
                 return Error{"Changing the resolution is not supported yet"};
             }
 
-            // TODO(#11): changing vsync while running.
-            bool vsync() const override { return m_vsync; }
-            Result<void> setVsync(bool) override
+            // Asks the driver instead of remembering the setting, so the answer is always true.
+            bool vsync() const override
             {
-                return Error{"Changing vsync is not supported yet"};
+                int interval = 0;   // stays 0 if the driver cannot tell
+                SDL_GL_GetSwapInterval(&interval);
+                return interval != 0;
+            }
+            Result<void> setVsync(bool enabled) override
+            {
+                if (!SDL_GL_SetSwapInterval(enabled ? 1 : 0)) {
+                    return sdlError("Failed to change vsync");
+                }
+                return {};
             }
 
             GlLoader glLoader() const override { return SDL_GL_GetProcAddress; }
@@ -221,7 +229,6 @@ namespace eclipse::platform {
             SDL_Window* m_window = nullptr;
             SDL_GLContext m_context = nullptr;
             bool m_closeRequested = false;
-            bool m_vsync = false;
         };
     } // namespace
 

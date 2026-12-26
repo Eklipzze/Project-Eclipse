@@ -4,6 +4,7 @@ add_executable(eclipse_integration_tests
     main.cpp
     platform/sdl_window_test.cpp
     platform/window_mode_test.cpp
+    platform/window_vsync_test.cpp
 )
 
 target_link_libraries(eclipse_integration_tests PRIVATE
