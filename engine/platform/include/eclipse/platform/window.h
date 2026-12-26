@@ -34,6 +34,7 @@ namespace eclipse::platform {
     /*
     * The game window and its OpenGL context.
     * If a set function fails, the old setting stays in use.
+    * Use it only on the thread that created it, while its OpenGL context is the current one.
     * 
     * Implements: NF-01, PF-45
     */
@@ -71,7 +72,8 @@ namespace eclipse::platform {
         // always fails, because it uses the display's own resolution.
         virtual Result<void> setResolution(Size resolution) = 0;
 
-        // Vsync matches the frame rate to the display to prevent tearing
+        // Vsync matches the frame rate to the display to prevent tearing. vsync() returns
+        // the setting in use, which can differ from WindowSettings if the driver refused it
         virtual bool vsync() const = 0;
         virtual Result<void> setVsync(bool enabled) = 0;
 
