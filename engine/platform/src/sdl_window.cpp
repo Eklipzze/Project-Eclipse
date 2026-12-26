@@ -1,10 +1,12 @@
 #include <eclipse/platform/window.h>
+#include "resolutions.h"
 
 #define SDL_MAIN_HANDLED // the game has its own main() see SDL_SetMainReady() below
 
 #include <SDL3/SDL.h>
 #include <SDL3/SDL_main.h>
 
+#include <algorithm>
 #include <cmath>
 #include <utility>
 
@@ -98,6 +100,12 @@ namespace eclipse::platform {
                     return Error{"The display does not support this fullscreen resolution"};
                 }
 
+                // SDL created the window in its own units,
+                // which can be larger than pixels
+                if (!resizeWindow(settings.resolution)) {
+                    return sdlError("Failed to set the window size");
+                }
+
                 SDL_ShowWindow(m_window);
                 if (settings.mode != WindowMode::Windowed) {
                     return changeMode(settings.mode, settings.resolution);
@@ -151,11 +159,43 @@ namespace eclipse::platform {
                 return changeMode(newMode, sizeInPixels());
             }
 
-            // TODO(#10): resolution list and changes.
-            std::vector<Size> availableResolutions() const override { return {}; }
-            Result<void> setResolution(Size) override
+            std::vector<Size> availableResolutions() const override
             {
-                return Error{"Changing the resolution is not supported yet"};
+                std::vector<Size> sizes;
+                for (const SDL_DisplayMode& displayMode : displayModes()) {
+                    sizes.push_back(pixelSize(displayMode));
+                }
+                return sortedWithoutDuplicates(std::move(sizes));
+            }
+
+            Result<void> setResolution(Size resolution) override
+            {
+                if (resolution.width <= 0 || resolution.height <= 0) {
+                    return Error{"The window resolution must be positive"};
+                }
+
+                const WindowMode currentMode = mode();
+                if (currentMode == WindowMode::Borderless) {
+                    return Error{"Borderless mode always uses the display's own resolution"};
+                }
+                if (currentMode == WindowMode::Fullscreen) {
+                    SDL_DisplayMode displayMode{};
+                    if (!findDisplayMode(resolution, displayMode)) {
+                        return Error{"The display does not support this fullscreen resolution"};
+                    }
+                    return changeMode(WindowMode::Fullscreen, resolution);
+                }
+
+                // The system ignores a new size while the window is maximized.
+                if ((SDL_GetWindowFlags(m_window) & SDL_WINDOW_MAXIMIZED) != 0) {
+                    SDL_RestoreWindow(m_window);
+                    SDL_SyncWindow(m_window);
+                }
+                if (!resizeWindow(resolution)) {
+                    return sdlError("Failed to change the resolution");
+                }
+                SDL_SyncWindow(m_window); // some systems change the size a moment later
+                return {};
             }
 
             // Asks the driver instead of remembering the setting, so the answer is always true.
@@ -176,13 +216,55 @@ namespace eclipse::platform {
             GlLoader glLoader() const override { return SDL_GL_GetProcAddress; }
 
         private:
-            // Finds the display mode with exactly this size in real pixels.
+            // SDL measures windows in its own units. On a scaled display, one unit can be
+            // several pixels. Returns false, with a message in SDL_GetError(), if it fails.
+            bool resizeWindow(Size pixels)
+            {
+                const float density = SDL_GetWindowPixelDensity(m_window);
+                if (density <= 0.0f) {
+                    return false;
+                }
+                return SDL_SetWindowSize(m_window,
+                    std::max(1, static_cast<int>(std::lround(pixels.width / density))),
+                    std::max(1, static_cast<int>(std::lround(pixels.height / density))));
+            }
+
+            // All fullscreen modes of the display the window is on. The same size can
+            // appear several times, for example with different refresh rates.
+            std::vector<SDL_DisplayMode> displayModes() const
+            {
+                int count = 0;
+                SDL_DisplayMode** modes =
+                    SDL_GetFullscreenDisplayModes(SDL_GetDisplayForWindow(m_window), &count);
+
+                std::vector<SDL_DisplayMode> result;
+                for (int i = 0; i < count; ++i) {
+                    result.push_back(*modes[i]);
+                }
+                SDL_free(modes);
+                return result;
+            }
+
+            // Finds the display mode with exactly this size in real pixels, and the
+            // refresh rate closest to the one the desktop uses.
             bool findDisplayMode(Size size, SDL_DisplayMode& found) const
             {
-                const SDL_DisplayID display = SDL_GetDisplayForWindow(m_window);
-                return SDL_GetClosestFullscreenDisplayMode(
-                           display, size.width, size.height, 0.0f, true, &found)
-                    && pixelSize(found) == size;
+                const SDL_DisplayMode* desktop =
+                    SDL_GetDesktopDisplayMode(SDL_GetDisplayForWindow(m_window));
+                const float desktopRate = desktop ? desktop->refresh_rate : 0.0f;
+
+                bool any = false;
+                for (const SDL_DisplayMode& candidate : displayModes()) {
+                    if (pixelSize(candidate) != size) {
+                        continue;
+                    }
+                    if (!any || std::abs(candidate.refresh_rate - desktopRate)
+                                    < std::abs(found.refresh_rate - desktopRate)) {
+                        found = candidate;
+                        any = true;
+                    }
+                }
+                return any;
             }
 
             // The resolution is only used for Fullscreen.

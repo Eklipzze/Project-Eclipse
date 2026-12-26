@@ -1,4 +1,4 @@
-#include <eclipse/platform/window.h>
+#include "window_helpers.h"
 
 #include <doctest/doctest.h>
 #include <glad/gl.h>
@@ -6,50 +6,10 @@
 #include <SDL3/SDL.h>
 
 #include <memory>
-#include <utility>
 
 using namespace eclipse::platform;
 
 namespace {
-
-    // Draws frames until the window has the expected size, for up to a second. Some Linux
-    // systems need a few frames to finish a change, and must finish it before the next one.
-    bool reachesSize(Window& window, Size expected)
-    {
-        for (int i = 0; i < 100; ++i) {
-            window.swapBuffers();
-            window.processEvents();
-            SDL_Delay(10);
-            if (i >= 5 && window.sizeInPixels() == expected) {
-                return true;
-            }
-        }
-        return false;
-    }
-
-    std::unique_ptr<Window> openWindow(WindowMode mode, Size resolution)
-    {
-        WindowSettings settings;
-        settings.mode = mode;
-        settings.resolution = resolution;
-
-        auto result = createWindow(settings);
-        if (!result.hasValue()) {
-            FAIL(result.error().message);
-        }
-        return std::move(result.value());
-    }
-
-    // SDL's handle for the window under test, which must be the only one open.
-    SDL_Window* sdlWindow()
-    {
-        int count = 0;
-        SDL_Window** windows = SDL_GetWindows(&count);
-        REQUIRE(count == 1);
-        SDL_Window* window = windows[0];
-        SDL_free(windows);
-        return window;
-    }
 
     Size displaySize()
     {
@@ -108,7 +68,7 @@ TEST_CASE("Window restores its windowed size and position")
     const std::unique_ptr<Window> window = openWindow(WindowMode::Windowed, {640, 360});
 
     // As if the player had moved and resized the window.
-    SDL_SetWindowSize(sdlWindow(), 700, 400);
+    REQUIRE(window->setResolution({700, 400}).hasValue());
     SDL_SetWindowPosition(sdlWindow(), 120, 90);
     REQUIRE(reachesSize(*window, {700, 400}));
 

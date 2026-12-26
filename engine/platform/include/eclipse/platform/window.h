@@ -64,12 +64,14 @@ namespace eclipse::platform {
         // otherwise uses the display's own resolution.
         virtual Result<void> setMode(WindowMode mode) = 0;
 
-        // Resolutions the current display supports without duplicates, in real pixels
+        // Resolutions the current display supports in real pixels, smallest first and
+        // without duplicates
         virtual std::vector<Size> availableResolutions() const = 0;
 
         // Takes real pixels, like sizeInPixels(). Windowed accepts any positive size.
         // Fullscreen accepts only sizes from availableResolutions(). Borderless
-        // always fails, because it uses the display's own resolution.
+        // always fails, because it uses the display's own resolution. The system may
+        // choose a slightly different windowed size, and sizeInPixels() tells the real one.
         virtual Result<void> setResolution(Size resolution) = 0;
 
         // Vsync matches the frame rate to the display to prevent tearing. vsync() returns
