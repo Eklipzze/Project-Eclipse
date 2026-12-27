@@ -57,7 +57,7 @@ jobs:
         uses: actions/cache@v6
         with:
           path: .vcpkg-cache
-          key: vcpkg-${{ matrix.name }}-${{ hashFiles('vcpkg.json', 'CMakeLists.txt') }}
+          key: vcpkg-${{ matrix.name }}-${{ hashFiles('vcpkg.json', 'CMakeLists.txt', 'cmake/triplets/**') }}
           restore-keys: vcpkg-${{ matrix.name }}-
 
       - name: Create cache folder

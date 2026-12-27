@@ -74,6 +74,17 @@ TEST_CASE("The mouse can be captured and released")
     CHECK_FALSE(SDL_GetWindowRelativeMouseMode(sdlWindow()));
 }
 
+TEST_CASE("The input starts SDL's controllers and stops them again")
+{
+    const std::unique_ptr<Window> window = openWindow(WindowMode::Windowed, {640, 360});
+
+    std::unique_ptr<Input> input = openInput(*window);
+    CHECK(SDL_WasInit(SDL_INIT_GAMEPAD) != 0);
+
+    input.reset();
+    CHECK(SDL_WasInit(SDL_INIT_GAMEPAD) == 0);
+}
+
 TEST_CASE("The window keeps working after its input is gone")
 {
     const std::unique_ptr<Window> window = openWindow(WindowMode::Windowed, {640, 360});

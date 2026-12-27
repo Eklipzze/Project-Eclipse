@@ -21,10 +21,14 @@ namespace eclipse::platform {
 
         // Tells how far an input is pushed, from 0 to 1. Keys and buttons use only 0 and 1.
         // Call it for every change, and as often as needed within a frame.
-        void setInput(const Binding& input, float amount);
+        // Returns true if the input went down, which a slight push does not do
+        bool setInput(const Binding& input, float amount);
 
         // Lets go of everything, for when the window loses focus
         void releaseAll();
+
+        // Lets go of one device, for when a controller is unplugged
+        void release(Device device);
 
         // Starts a new frame with everything that changed since the last one
         void update();

@@ -262,6 +262,35 @@ TEST_CASE("Triggers do not flicker between down and up")
     CHECK_FALSE(state.held(Action::UseRightHand));
 }
 
+TEST_CASE("Setting an input tells when it goes down")
+{
+    const InputBindings bindings;
+    ActionState state(bindings);
+
+    CHECK_FALSE(state.setInput(ControllerButton::RightTrigger, 0.3f));
+    CHECK(state.setInput(ControllerButton::RightTrigger, 0.7f));
+    CHECK_FALSE(state.setInput(ControllerButton::RightTrigger, 1.0f)); // already down
+    CHECK_FALSE(state.setInput(ControllerButton::RightTrigger, 0.0f));
+}
+
+TEST_CASE("Releasing one device keeps the inputs of the other")
+{
+    const InputBindings bindings;
+    ActionState state(bindings);
+    state.setInput(Key::W, 1.0f);
+    state.setInput(ControllerButton::North, 1.0f);
+    state.setInput(ControllerButton::RightStickUp, 1.0f);
+    state.update();
+    REQUIRE(state.held(Action::Jump));
+
+    state.release(Device::Controller);
+    state.update();
+
+    CHECK_FALSE(state.held(Action::Jump));
+    CHECK(state.axis(Axis::LookUp) == 0.0f);
+    CHECK(state.held(Action::MoveForward));
+}
+
 TEST_CASE("Releasing everything lets go of all inputs")
 {
     const InputBindings bindings;

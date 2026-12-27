@@ -5,20 +5,24 @@
 #include <eclipse/platform/input.h>
 
 #include <optional>
+#include <vector>
 
+struct SDL_Gamepad;
 struct SDL_Window;
 union SDL_Event;
 
 namespace eclipse::platform {
     /*
-    * Turns SDL's keyboard and mouse events into input for the game.
+    * Turns SDL's keyboard, mouse and controller events into input for the game.
+    * Only one controller is used at a time: the first one, until the player presses a
+    * button on another.
     *
     * Implements: PF-45, NF-01, NF-10
     */
     class SdlInput final : public Input {
     public:
-        // Receives the window's events for as long as this exists. Tests can pass null
-        // and call handleEvent() themselves
+        // Receives the window's events for as long as this exists. Tests can pass null,
+        // start SDL's controllers if they need them, and call handleEvent() themselves
         explicit SdlInput(Window* window);
         ~SdlInput() override;
         SdlInput(const SdlInput&) = delete;
@@ -39,11 +43,11 @@ namespace eclipse::platform {
         InputBindings& bindings() override { return m_bindings; }
         std::optional<Binding> pressedInput() const override { return m_pressedInput; }
 
-        // Controllers are not supported yet, see issues #26 and #27
+        // Not detected yet, see issue #27
         Device lastDevice() const override { return Device::KeyboardMouse; }
-        void rumble(float, float) override {}
 
         Result<void> setMouseCaptured(bool captured) override;
+        void rumble(float strength, float seconds) override;
 
     private:
         // A mouse button, for MouseState
@@ -52,12 +56,22 @@ namespace eclipse::platform {
             bool clicked = false;   // it went down since the last update()
         };
 
-        void setInput(const Binding& input, bool down);
+        void setInput(const Binding& input, float amount);
         void setMouseButton(int sdlButton, bool down);
         void releaseMouse();
 
+        void addController(SDL_Gamepad* controller);
+        void removeController(SDL_Gamepad* controller);
+        void setControllerButton(SDL_Gamepad* controller, int sdlButton, bool down);
+        void setControllerAxis(SDL_Gamepad* controller, int sdlAxis, float amount);
+
         Window* m_window;
         SDL_Window* m_sdlWindow = nullptr;
+        bool m_hasFocus = true;
+
+        bool m_controllersStarted = false;
+        std::vector<SDL_Gamepad*> m_controllers;    // every one that is plugged in
+        SDL_Gamepad* m_controller = nullptr;        // the one in use, or null
 
         InputBindings m_bindings;
         ActionState m_actions{m_bindings};  // must come after the bindings it uses
