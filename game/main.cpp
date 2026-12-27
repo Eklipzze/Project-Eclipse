@@ -1,3 +1,4 @@
+#include <eclipse/platform/input.h>
 #include <eclipse/platform/os_info.h>
 #include <eclipse/platform/window.h>
 
@@ -33,6 +34,13 @@ int main()
     }
     const std::unique_ptr<platform::Window> window = std::move(created.value());
 
+    auto createdInput = platform::createInput(*window);
+    if (!createdInput.hasValue()) {
+        std::fprintf(stderr, "%s\n", createdInput.error().message.c_str());
+        return EXIT_FAILURE;
+    }
+    const std::unique_ptr<platform::Input> input = std::move(createdInput.value());
+
     // The OpenGL calls below move into the Render Device once it exists.
         const int glVersion = gladLoadGL(window->glLoader());
     if (glVersion < GLAD_MAKE_VERSION(4, 6)) {
@@ -58,6 +66,7 @@ int main()
 
     while (!window->closeRequested()) {
         window->processEvents();
+        input->update();
 
         const platform::Size size = window->sizeInPixels();
         glViewport(0, 0, size.width, size.height);

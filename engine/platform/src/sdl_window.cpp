@@ -1,5 +1,6 @@
 #include <eclipse/platform/window.h>
 #include "resolutions.h"
+#include "sdl_window.h"
 
 #define SDL_MAIN_HANDLED // the game has its own main() see SDL_SetMainReady() below
 
@@ -118,9 +119,12 @@ namespace eclipse::platform {
             {
                 SDL_Event event;
                 while(SDL_PollEvent(&event)) {
-                    if(event.type == SDL_EVENT_QUIT
+                    if (event.type == SDL_EVENT_QUIT
                     || event.type == SDL_EVENT_WINDOW_CLOSE_REQUESTED) {
                         m_closeRequested = true;
+                    }
+                    if (m_eventHandler) {
+                        m_eventHandler(event);
                     }
                 }
             }
@@ -215,6 +219,9 @@ namespace eclipse::platform {
 
             GlLoader glLoader() const override { return SDL_GL_GetProcAddress; }
 
+            // For the functions in sdl_window.h
+            SDL_Window* handle() const { return m_window; }
+            void setEventHandler(SdlEventHandler handler) { m_eventHandler = std::move(handler); }
         private:
             // SDL measures windows in its own units. On a scaled display, one unit can be
             // several pixels. Returns false, with a message in SDL_GetError(), if it fails.
@@ -311,6 +318,7 @@ namespace eclipse::platform {
             SDL_Window* m_window = nullptr;
             SDL_GLContext m_context = nullptr;
             bool m_closeRequested = false;
+            SdlEventHandler m_eventHandler;
         };
     } // namespace
 
@@ -326,5 +334,20 @@ namespace eclipse::platform {
             return opened.error();
         }
         return std::unique_ptr<Window>(std::move(window));
+    }
+
+    
+    SDL_Window* sdlHandle(Window& window)
+    {
+        // The cast gives null if this is another kind of window.
+        const auto* real = dynamic_cast<SdlWindow*>(&window);
+        return real ? real->handle() : nullptr;
+    }
+
+    void setSdlEventHandler(Window& window, SdlEventHandler handler)
+    {
+        if (auto* real = dynamic_cast<SdlWindow*>(&window)) {
+            real->setEventHandler(std::move(handler));
+        }
     }
 } // namespace eclipse::platform

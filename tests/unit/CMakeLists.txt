@@ -11,6 +11,7 @@ add_executable(eclipse_unit_tests
     platform/input_test.cpp
     platform/input_bindings_test.cpp
     platform/action_state_test.cpp
+    platform/sdl_input_test.cpp
 )
 
 target_link_libraries(eclipse_unit_tests PRIVATE eclipse_platform SDL3::SDL3 doctest::doctest)
