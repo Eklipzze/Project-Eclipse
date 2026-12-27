@@ -5,11 +5,17 @@
 #include <SDL3/SDL.h>
 
 #include <algorithm>
+#include <cmath>
 #include <string>
 
 namespace eclipse::platform {
 
     namespace {
+
+        // Less than this does not count as using a device, so that a worn trigger or a
+        // bumped mouse does not change the button prompts. The mouse uses SDL's units.
+        constexpr float kClearPush = 0.05f;
+        constexpr float kClearMouseTravel = 20.0f;
 
         // Counts on from a key, for keys that have the same order in SDL and in Key
         Key keyAfter(Key first, int steps)
@@ -168,6 +174,7 @@ namespace eclipse::platform {
 
             case SDL_EVENT_MOUSE_WHEEL:
                 m_nextMouse.wheel += event.wheel.y;
+                useDevice(Device::KeyboardMouse);
 
                 // Smooth wheels send parts of a step. integer_y is only set for whole ones.
                 if (event.wheel.integer_y != 0) {
@@ -187,6 +194,13 @@ namespace eclipse::platform {
                 // There can be several of these in one frame. In SDL, down is positive.
                 m_nextMouse.movement.x += event.motion.xrel;
                 m_nextMouse.movement.y -= event.motion.yrel;
+
+                // Adds up over several frames, so that slow movements count too.
+                m_mouseTravel.x += event.motion.xrel;
+                m_mouseTravel.y -= event.motion.yrel;
+                if (std::hypot(m_mouseTravel.x, m_mouseTravel.y) >= kClearMouseTravel) {
+                    useDevice(Device::KeyboardMouse);
+                }
                 break;
             }
 
@@ -234,6 +248,7 @@ namespace eclipse::platform {
         m_mouse.leftDown = m_left.down || m_left.clicked;
         m_mouse.rightDown = m_right.down || m_right.clicked;
         m_pressedInput = m_nextPressedInput;
+        m_lastDevice = m_nextDevice;
 
         // These last for one frame. The cursor stays where it is.
         m_nextMouse.movement = {};
@@ -284,6 +299,15 @@ namespace eclipse::platform {
         if (m_actions.setInput(input, amount)) {
             m_nextPressedInput = input;
         }
+        if (amount >= kClearPush) {
+            useDevice(deviceOf(input));
+        }
+    }
+
+    void SdlInput::useDevice(Device device)
+    {
+        m_nextDevice = device;
+        m_mouseTravel = {};
     }
 
     void SdlInput::setMouseButton(int sdlButton, bool down)
@@ -333,6 +357,7 @@ namespace eclipse::platform {
         if (controller == m_controller) {
             m_actions.release(Device::Controller);
             m_controller = m_controllers.empty() ? nullptr : m_controllers.front();
+            useDevice(Device::KeyboardMouse);
         }
         SDL_CloseGamepad(controller);
     }
