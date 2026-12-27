@@ -13,7 +13,7 @@ namespace eclipse::platform {
     // Move comes from the movement actions, look from the right stick.
     enum class Axis { MoveForward, MoveRight, LookUp, LookRight };
 
-    // How far the mouse moved. Positive x is right and positive y is down.
+    // How far the mouse moved. Positive x is right and positive y is up, like Axis.
     struct MouseMovement {
         float x = 0.0f;
         float y = 0.0f;
