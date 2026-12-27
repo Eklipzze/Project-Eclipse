@@ -87,6 +87,10 @@ namespace eclipse::platform {
     // The action's name in code, such as "Jump". For error messages and the settings file
     const char* actionName(Action action);
 
+    // False for the few actions that open, confirm and leave menus. Their inputs are fixed,
+    // so that players can always reach the settings and undo a mistake
+    bool canRebind(Action action);
+
     // The device that a binding belongs to
     Device deviceOf(const Binding& binding);
 

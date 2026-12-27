@@ -122,6 +122,12 @@ namespace eclipse::platform {
         return "Unknown";
     }
 
+    bool canRebind(Action action)
+    {
+        return action != Action::OpenMenu && action != Action::MenuConfirm
+            && action != Action::MenuBack;
+    }
+
     Device deviceOf(const Binding& binding)
     {
         return std::holds_alternative<ControllerButton>(binding) ? Device::Controller
@@ -147,6 +153,13 @@ namespace eclipse::platform {
 
     Result<void> InputBindings::rebind(InputContext context, Action action, Binding binding)
     {
+        if (find(context, action, deviceOf(binding)) == binding) {
+            return {}; // nothing to change
+        }
+        if (!canRebind(action)) {
+            return Error{std::string(actionName(action)) + " cannot be rebound"};
+        }
+
         bool actionIsUsed = false;
         ActionBinding* current = nullptr; // this action's binding for the same device
 

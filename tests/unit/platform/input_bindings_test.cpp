@@ -165,3 +165,25 @@ TEST_CASE("Resetting everything restores all the defaults")
     const bool isDefault = bindings.all() == InputBindings{}.all();
     CHECK(isDefault);
 }
+
+TEST_CASE("Players cannot lock themselves out of menus")
+{
+    InputBindings bindings;
+    const std::vector<ActionBinding> before = bindings.all();
+
+    // The actions themselves cannot change, on either device.
+    const Result<void> result = bindings.rebind(InputContext::Menu, Action::MenuBack, Key::Q);
+    REQUIRE_FALSE(result.hasValue());
+    CHECK(result.error().message == "MenuBack cannot be rebound");
+    CHECK_FALSE(bindings.rebind(InputContext::Menu, Action::MenuConfirm,
+                                ControllerButton::North).hasValue());
+    CHECK_FALSE(bindings.rebind(InputContext::OnFoot, Action::OpenMenu, Key::P).hasValue());
+
+    // Other actions cannot take their inputs.
+    CHECK_FALSE(bindings.rebind(InputContext::Menu, Action::MenuUp, Key::Escape).hasValue());
+    CHECK_FALSE(bindings.rebind(InputContext::OnFoot, Action::Jump,
+                                ControllerButton::Start).hasValue());
+
+    const bool unchanged = bindings.all() == before;
+    CHECK(unchanged);
+}
