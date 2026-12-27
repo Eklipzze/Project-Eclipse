@@ -103,31 +103,68 @@ TEST_CASE("Only the active context's bindings count")
     CHECK_FALSE(state.pressed(Action::Activate));
 }
 
-TEST_CASE("An input held during a context change waits until it is pressed again")
+TEST_CASE("A button held during a context change waits until it is pressed again")
 {
     const InputBindings bindings;
     ActionState state(bindings);
     state.setInput(Key::E, 1.0f);
-    state.setInput(Key::W, 1.0f);
     state.update();
     REQUIRE(state.pressed(Action::Activate));
 
-    state.setContext(InputContext::Mounted); // uses E and W for the same actions
+    state.setContext(InputContext::Mounted); // uses E for the same action
     CHECK_FALSE(state.pressed(Action::Activate));
     CHECK_FALSE(state.held(Action::Activate));
-    CHECK(state.axis(Axis::MoveForward) == 0.0f);
 
     state.setInput(Key::E, 1.0f); // key repeat
     state.update();
     CHECK_FALSE(state.pressed(Action::Activate));
     CHECK_FALSE(state.held(Action::Activate));
-    CHECK(state.axis(Axis::MoveForward) == 0.0f);
 
     state.setInput(Key::E, 0.0f);
     state.setInput(Key::E, 1.0f);
     state.update();
     CHECK(state.pressed(Action::Activate));
     CHECK(state.held(Action::Activate));
+}
+
+TEST_CASE("Axes carry over when the context changes")
+{
+    const InputBindings bindings;
+    ActionState state(bindings);
+    state.setInput(Key::W, 1.0f);
+    state.setInput(ControllerButton::RightStickRight, 0.75f);
+    state.update();
+
+    state.setContext(InputContext::Mounted);
+    CHECK(state.axis(Axis::MoveForward) == 1.0f); // no gap before the next update()
+    CHECK(state.axis(Axis::LookRight) == 0.75f);
+
+    state.update();
+    CHECK(state.axis(Axis::MoveForward) == 1.0f);
+    CHECK(state.axis(Axis::LookRight) == 0.75f);
+    CHECK_FALSE(state.pressed(Action::MoveForward));
+}
+
+TEST_CASE("Axes are 0 in menus and come back afterwards")
+{
+    const InputBindings bindings;
+    ActionState state(bindings);
+    state.setInput(Key::W, 1.0f);
+    state.setInput(ControllerButton::RightStickUp, 1.0f);
+    state.update();
+
+    for (const InputContext context : {InputContext::Menu, InputContext::Dialogue,
+                                       InputContext::Lockpicking}) {
+        state.setContext(context);
+        state.update();
+        CHECK(state.axis(Axis::MoveForward) == 0.0f);
+        CHECK(state.axis(Axis::LookUp) == 0.0f);
+        CHECK_FALSE(state.pressed(Action::MenuUp)); // W must not move the selection
+    }
+
+    state.setContext(InputContext::OnFoot);
+    CHECK(state.axis(Axis::MoveForward) == 1.0f);
+    CHECK(state.axis(Axis::LookUp) == 1.0f);
 }
 
 TEST_CASE("A press that is still waiting is dropped when the context changes")

@@ -47,10 +47,13 @@ namespace eclipse::platform {
         // The action that an input triggers in the active context
         std::optional<Action> findAction(const Binding& input) const;
 
-        // These treat ignored inputs as not pushed at all
+        // Treats ignored inputs as up
         bool isDown(Action action) const;
+
+        // Axes use these. They count ignored inputs too, so movement does not stop
         float inputAmount(const Binding& input) const;
         float actionAmount(Action action) const;
+        void updateAxes();
 
         const InputBindings& m_bindings;
         InputContext m_context = InputContext::OnFoot;

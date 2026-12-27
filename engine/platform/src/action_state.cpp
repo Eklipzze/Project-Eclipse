@@ -48,15 +48,7 @@ namespace eclipse::platform {
             }
         }
 
-        // Opposite directions cancel each other out.
-        m_axes[Axis::MoveForward] =
-            actionAmount(Action::MoveForward) - actionAmount(Action::MoveBack);
-        m_axes[Axis::MoveRight] =
-            actionAmount(Action::MoveRight) - actionAmount(Action::MoveLeft);
-        m_axes[Axis::LookUp] = inputAmount(ControllerButton::RightStickUp)
-            - inputAmount(ControllerButton::RightStickDown);
-        m_axes[Axis::LookRight] = inputAmount(ControllerButton::RightStickRight)
-            - inputAmount(ControllerButton::RightStickLeft);
+        updateAxes();
     }
 
     void ActionState::setContext(InputContext context)
@@ -72,7 +64,7 @@ namespace eclipse::platform {
         m_nextPressed.clear();
         m_pressed.clear();
         m_held.clear();
-        m_axes.clear();
+        updateAxes();
     }
 
     float ActionState::axis(Axis axis) const
@@ -109,7 +101,7 @@ namespace eclipse::platform {
     float ActionState::inputAmount(const Binding& input) const
     {
         const auto found = m_inputs.find(input);
-        return found != m_inputs.end() && !found->second.ignored ? found->second.amount : 0.0f;
+        return found != m_inputs.end() ? found->second.amount : 0.0f;
     }
 
     float ActionState::actionAmount(Action action) const
@@ -122,5 +114,22 @@ namespace eclipse::platform {
             }
         }
         return amount;
+    }
+
+        void ActionState::updateAxes()
+    {
+        // Opposite directions cancel each other out.
+        m_axes[Axis::MoveForward] =
+            actionAmount(Action::MoveForward) - actionAmount(Action::MoveBack);
+        m_axes[Axis::MoveRight] =
+            actionAmount(Action::MoveRight) - actionAmount(Action::MoveLeft);
+
+        // The right stick has no bindings, so keep it from turning the camera in menus.
+        const bool canLook =
+            m_context == InputContext::OnFoot || m_context == InputContext::Mounted;
+        m_axes[Axis::LookUp] = canLook ? inputAmount(ControllerButton::RightStickUp)
+                - inputAmount(ControllerButton::RightStickDown) : 0.0f;
+        m_axes[Axis::LookRight] = canLook ? inputAmount(ControllerButton::RightStickRight)
+                - inputAmount(ControllerButton::RightStickLeft) : 0.0f;
     }
 } // namespace eclipse::platform
