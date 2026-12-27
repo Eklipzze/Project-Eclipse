@@ -11,6 +11,7 @@ namespace eclipse::platform {
 
     // A value from -1 to 1. Positive means forward, right or up.
     // Move comes from the movement actions, look from the right stick.
+    // Look is 0 unless the player is on foot or mounted
     enum class Axis { MoveForward, MoveRight, LookUp, LookRight };
 
     // How far the mouse moved. Positive x is right and positive y is up, like Axis.
@@ -68,8 +69,9 @@ namespace eclipse::platform {
         // For looking around and for menus. The game uses actions for everything else
         virtual MouseState mouse() const = 0;
 
-        // Chooses which bindings count. Inputs that are down during a change
-        // do nothing in the new context until they are pressed again
+        // Chooses which bindings count. Actions whose inputs are down during a change
+        // do nothing in the new context until they are pressed again. Axes carry on,
+        // so the player keeps moving when mounting a horse
         virtual void setContext(InputContext context) = 0;
         virtual InputContext context() const = 0;
 
