@@ -43,8 +43,7 @@ namespace eclipse::platform {
         InputBindings& bindings() override { return m_bindings; }
         std::optional<Binding> pressedInput() const override { return m_pressedInput; }
 
-        // Not detected yet, see issue #27
-        Device lastDevice() const override { return Device::KeyboardMouse; }
+        Device lastDevice() const override { return m_lastDevice; }
 
         Result<void> setMouseCaptured(bool captured) override;
         void rumble(float strength, float seconds) override;
@@ -57,6 +56,7 @@ namespace eclipse::platform {
         };
 
         void setInput(const Binding& input, float amount);
+        void useDevice(Device device);
         void setMouseButton(int sdlButton, bool down);
         void releaseMouse();
 
@@ -81,9 +81,15 @@ namespace eclipse::platform {
         Click m_left;
         Click m_right;
         std::optional<Binding> m_nextPressedInput;
+        Device m_nextDevice = Device::KeyboardMouse;
+
+        // How far the mouse moved since a device was last used. Not cleared every frame
+        MouseMovement m_mouseTravel;
+
 
         // What the game sees during this frame
         MouseState m_mouse;
         std::optional<Binding> m_pressedInput;
+        Device m_lastDevice = Device::KeyboardMouse;
     };
 } // namespace eclipse::platform

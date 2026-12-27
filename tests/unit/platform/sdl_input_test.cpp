@@ -518,3 +518,102 @@ TEST_CASE("The controller rumbles, and the strength is limited")
     input.rumble(5.0f, 1.0f);
     CHECK(controller.rumblePower == 0xFFFF);
 }
+
+
+TEST_CASE("The last device follows what the player uses")
+{
+    TestController controller;
+    SdlInput input(nullptr);
+    CHECK(input.lastDevice() == Device::KeyboardMouse);
+    updateFrom(input, {&controller});
+    CHECK(input.lastDevice() == Device::KeyboardMouse); // connecting is not using
+
+    const auto useController = [&] {
+        controller.setButton(SDL_GAMEPAD_BUTTON_SOUTH, true);
+        updateFrom(input, {&controller});
+        CHECK(input.lastDevice() == Device::Controller);
+        controller.setButton(SDL_GAMEPAD_BUTTON_SOUTH, false);
+        updateFrom(input, {&controller});
+    };
+
+    useController();
+    sendKey(input, SDL_SCANCODE_W, true);
+    CHECK(input.lastDevice() == Device::Controller); // nothing changes before update()
+    input.update();
+    CHECK(input.lastDevice() == Device::KeyboardMouse);
+
+    useController();
+    sendKey(input, SDL_SCANCODE_W, false); // letting go is not using
+    input.update();
+    CHECK(input.lastDevice() == Device::Controller);
+
+    sendButton(input, SDL_BUTTON_LEFT, true);
+    input.update();
+    CHECK(input.lastDevice() == Device::KeyboardMouse);
+
+    useController();
+    sendWheel(input, 1.0f, 1);
+    input.update();
+    CHECK(input.lastDevice() == Device::KeyboardMouse);
+
+    useController();
+    sendMotion(input, 100.0f, 100.0f, 30.0f, 0.0f);
+    input.update();
+    CHECK(input.lastDevice() == Device::KeyboardMouse);
+}
+
+TEST_CASE("Sticks and triggers switch to the controller, but drift does not")
+{
+    for (const SDL_GamepadAxis axis : {SDL_GAMEPAD_AXIS_LEFTX, SDL_GAMEPAD_AXIS_RIGHTY,
+                                       SDL_GAMEPAD_AXIS_LEFT_TRIGGER}) {
+        CAPTURE(static_cast<int>(axis));
+        TestController controller;
+        SdlInput input(nullptr);
+        updateFrom(input, {&controller}); // plugs it in
+
+        // A trigger at rest is -1, so -0.95 is a very slight pull.
+        const bool isTrigger = axis == SDL_GAMEPAD_AXIS_LEFT_TRIGGER;
+        controller.setAxis(axis, isTrigger ? -0.95f : 0.15f);
+        updateFrom(input, {&controller});
+        CHECK(input.lastDevice() == Device::KeyboardMouse);
+
+        controller.setAxis(axis, isTrigger ? 0.0f : 0.5f);
+        updateFrom(input, {&controller});
+        CHECK(input.lastDevice() == Device::Controller);
+    }
+}
+
+TEST_CASE("Tiny mouse movements change nothing, but a slow movement counts")
+{
+    TestController controller;
+    SdlInput input(nullptr);
+    updateFrom(input, {&controller}); // plugs it in
+    controller.setButton(SDL_GAMEPAD_BUTTON_SOUTH, true);
+    updateFrom(input, {&controller});
+
+    for (int frame = 0; frame < 100; ++frame) { // shaking on the spot
+        sendMotion(input, 100.0f, 100.0f, frame % 2 == 0 ? 2.0f : -2.0f, 0.0f);
+        input.update();
+    }
+    CHECK(input.lastDevice() == Device::Controller);
+
+    for (int frame = 0; frame < 25; ++frame) { // moving slowly in one direction
+        sendMotion(input, 100.0f, 100.0f, 1.0f, 0.0f);
+        input.update();
+    }
+    CHECK(input.lastDevice() == Device::KeyboardMouse);
+}
+
+TEST_CASE("Unplugging the controller switches to keyboard and mouse")
+{
+    TestController controller;
+    SdlInput input(nullptr);
+    updateFrom(input, {&controller}); // plugs it in
+    controller.setButton(SDL_GAMEPAD_BUTTON_SOUTH, true);
+    updateFrom(input, {&controller});
+    REQUIRE(input.lastDevice() == Device::Controller);
+
+    controller.unplug();
+    updateFrom(input, {&controller});
+    CHECK(input.lastDevice() == Device::KeyboardMouse);
+}
