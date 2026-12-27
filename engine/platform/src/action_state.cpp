@@ -12,28 +12,38 @@ namespace eclipse::platform {
         constexpr float kUpAmount = 0.4f;
     } // namespace
 
-    void ActionState::setInput(const Binding& input, float amount)
+    bool ActionState::setInput(const Binding& input, float amount)
     {
         InputState& state = m_inputs[input];
         state.amount = std::clamp(amount, 0.0f, 1.0f);
 
         if (!state.down && state.amount >= kDownAmount) {
-            // Not a new press if the actions other input already holds it down
+            // Not a new press if the action's other input already holds it down.
             const std::optional<Action> action = findAction(input);
             if (action && !isDown(*action)) {
                 m_nextPressed.insert(*action);
             }
             state.down = true;
-        } else if (state.down && state.amount < kUpAmount) {
+            return true;
+        }
+        if (state.down && state.amount < kUpAmount) {
             state.down = false;
             state.ignored = false;
         }
+        return false;
     }
 
     void ActionState::releaseAll()
     {
         m_inputs.clear();
         m_nextPressed.clear();
+    }
+
+    void ActionState::release(Device device)
+    {
+        std::erase_if(m_inputs, [device](const auto& entry) {
+            return deviceOf(entry.first) == device;
+        });
     }
 
     void ActionState::update()

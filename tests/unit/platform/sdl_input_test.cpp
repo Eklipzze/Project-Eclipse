@@ -7,6 +7,7 @@
 #include <SDL3/SDL.h>
 
 #include <cstddef>
+#include <initializer_list>
 #include <set>
 
 using namespace eclipse::platform;
@@ -57,6 +58,84 @@ namespace {
         SDL_Event event{};
         event.type = SDL_EVENT_WINDOW_FOCUS_LOST;
         input.handleEvent(event);
+    }
+
+    // A pretend controller that is plugged in until unplug() or the end of the test.
+    // Create it before the input, so that the input is gone first
+    class TestController {
+    public:
+        TestController()
+        {
+            REQUIRE(SDL_InitSubSystem(SDL_INIT_GAMEPAD));
+
+            SDL_VirtualJoystickDesc description;
+            SDL_INIT_INTERFACE(&description);
+            description.type = SDL_JOYSTICK_TYPE_GAMEPAD;
+            description.naxes = SDL_GAMEPAD_AXIS_COUNT;
+            description.nbuttons = SDL_GAMEPAD_BUTTON_COUNT;
+            description.userdata = this;
+            description.Rumble = [](void* self, Uint16 low, Uint16) {
+                static_cast<TestController*>(self)->rumblePower = low;
+                return true;
+            };
+            m_id = SDL_AttachVirtualJoystick(&description);
+            REQUIRE(m_id != 0);
+            m_joystick = SDL_OpenJoystick(m_id);
+            REQUIRE(m_joystick);
+        }
+        ~TestController()
+        {
+            unplug();
+            SDL_QuitSubSystem(SDL_INIT_GAMEPAD);
+        }
+        TestController(const TestController&) = delete;
+        TestController& operator=(const TestController&) = delete;
+
+        void setButton(SDL_GamepadButton button, bool down)
+        {
+            REQUIRE(SDL_SetJoystickVirtualButton(m_joystick, button, down));
+        }
+
+        // Takes -1 to 1, and down is positive like in SDL. A trigger at rest is -1
+        void setAxis(SDL_GamepadAxis axis, float value)
+        {
+            REQUIRE(SDL_SetJoystickVirtualAxis(m_joystick, axis,
+                                               static_cast<Sint16>(value * SDL_JOYSTICK_AXIS_MAX)));
+        }
+
+        void unplug()
+        {
+            if (m_joystick) {
+                SDL_CloseJoystick(m_joystick);
+                SDL_DetachVirtualJoystick(m_id);
+                m_joystick = nullptr;
+            }
+        }
+
+        SDL_JoystickID id() const { return m_id; }
+
+        int rumblePower = 0;
+
+    private:
+        SDL_JoystickID m_id = 0;
+        SDL_Joystick* m_joystick = nullptr;
+    };
+
+    // Passes on what happened to the pretend controllers and starts a new frame. Skips
+    // real controllers, so that one plugged into this computer cannot disturb the tests
+    void updateFrom(SdlInput& input, std::initializer_list<const TestController*> controllers)
+    {
+        SDL_Event event;
+        while (SDL_PollEvent(&event)) {
+            for (const TestController* controller : controllers) {
+                if (event.type >= SDL_EVENT_GAMEPAD_AXIS_MOTION
+                    && event.type <= SDL_EVENT_GAMEPAD_REMOVED
+                    && event.gdevice.which == controller->id()) {
+                    input.handleEvent(event);
+                }
+            }
+        }
+        input.update();
     }
 } // namespace
 
@@ -277,4 +356,165 @@ TEST_CASE("Real input cannot use a placeholder window")
     const auto window = createPlaceholderWindow({});
     REQUIRE(window.hasValue());
     CHECK_FALSE(createInput(*window.value()).hasValue());
+}
+
+
+TEST_CASE("Every controller button can be pressed")
+{
+    TestController controller;
+    SdlInput input(nullptr);
+    updateFrom(input, {&controller}); // plugs it in
+    std::set<Binding> found;
+
+    for (int button = 0; button < SDL_GAMEPAD_BUTTON_COUNT; ++button) {
+        controller.setButton(static_cast<SDL_GamepadButton>(button), true);
+        updateFrom(input, {&controller});
+        if (input.pressedInput()) {
+            CHECK(found.insert(*input.pressedInput()).second); // no button appears twice
+        }
+    }
+    CHECK(found.size() == 14); // without the triggers and stick directions
+}
+
+TEST_CASE("Controller buttons press and hold actions")
+{
+    TestController controller;
+    SdlInput input(nullptr);
+    updateFrom(input, {&controller}); // plugs it in
+
+    controller.setButton(SDL_GAMEPAD_BUTTON_NORTH, true);
+    updateFrom(input, {&controller});
+    CHECK(input.pressed(Action::Jump));
+    CHECK(input.held(Action::Jump));
+
+    controller.setButton(SDL_GAMEPAD_BUTTON_NORTH, false);
+    updateFrom(input, {&controller});
+    CHECK_FALSE(input.held(Action::Jump));
+}
+
+TEST_CASE("Controller sticks move and look, and up is positive")
+{
+    TestController controller;
+    SdlInput input(nullptr);
+    updateFrom(input, {&controller}); // plugs it in
+
+    controller.setAxis(SDL_GAMEPAD_AXIS_LEFTY, -1.0f);
+    controller.setAxis(SDL_GAMEPAD_AXIS_RIGHTX, -1.0f);
+    updateFrom(input, {&controller});
+    CHECK(input.axis(Axis::MoveForward) == 1.0f);
+    CHECK(input.axis(Axis::MoveRight) == 0.0f);
+    CHECK(input.axis(Axis::LookRight) == -1.0f);
+    CHECK(input.axis(Axis::LookUp) == 0.0f);
+
+    // Let go. Real sticks stop near the center, not exactly on it.
+    controller.setAxis(SDL_GAMEPAD_AXIS_LEFTY, -0.08f);
+    controller.setAxis(SDL_GAMEPAD_AXIS_RIGHTX, -0.1f);
+    updateFrom(input, {&controller});
+    CHECK(input.axis(Axis::MoveForward) == 0.0f);
+    CHECK(input.axis(Axis::LookRight) == 0.0f);
+}
+
+TEST_CASE("Controller triggers work as buttons and can be bound")
+{
+    TestController controller;
+    SdlInput input(nullptr);
+    updateFrom(input, {&controller}); // plugs it in
+
+    controller.setAxis(SDL_GAMEPAD_AXIS_RIGHT_TRIGGER, 1.0f);
+    controller.setAxis(SDL_GAMEPAD_AXIS_LEFT_TRIGGER, -1.0f);
+    updateFrom(input, {&controller});
+    CHECK(input.pressed(Action::UseRightHand));
+    CHECK_FALSE(input.held(Action::UseLeftHand));
+    CHECK(input.pressedInput() == Binding{ControllerButton::RightTrigger});
+
+    controller.setAxis(SDL_GAMEPAD_AXIS_RIGHT_TRIGGER, -1.0f);
+    updateFrom(input, {&controller});
+    CHECK_FALSE(input.held(Action::UseRightHand));
+}
+
+TEST_CASE("Unplugging the controller releases its inputs, and it can come back")
+{
+    TestController controller;
+    SdlInput input(nullptr);
+    updateFrom(input, {&controller}); // plugs it in
+    controller.setButton(SDL_GAMEPAD_BUTTON_NORTH, true);
+    controller.setAxis(SDL_GAMEPAD_AXIS_LEFTY, -1.0f);
+    sendKey(input, SDL_SCANCODE_LSHIFT, true);
+    updateFrom(input, {&controller});
+    REQUIRE(input.held(Action::Jump));
+
+    controller.unplug();
+    updateFrom(input, {&controller});
+    CHECK_FALSE(input.held(Action::Jump));
+    CHECK(input.axis(Axis::MoveForward) == 0.0f);
+    CHECK(input.held(Action::Sprint)); // the keyboard is not affected
+    input.rumble(1.0f, 1.0f);          // does nothing, and must not crash
+
+    TestController again;
+    updateFrom(input, {&again});
+    again.setButton(SDL_GAMEPAD_BUTTON_NORTH, true);
+    updateFrom(input, {&again});
+    CHECK(input.pressed(Action::Jump));
+}
+
+TEST_CASE("Pressing a button on another controller switches to it")
+{
+    TestController first;
+    TestController second;
+    SdlInput input(nullptr);
+    updateFrom(input, {&first, &second}); // plugs them in
+    first.setAxis(SDL_GAMEPAD_AXIS_LEFTY, -1.0f);
+    second.setAxis(SDL_GAMEPAD_AXIS_LEFTX, 1.0f); // must not disturb the first one
+    updateFrom(input, {&first, &second});
+    CHECK(input.axis(Axis::MoveForward) == 1.0f);
+    CHECK(input.axis(Axis::MoveRight) == 0.0f);
+
+    second.setButton(SDL_GAMEPAD_BUTTON_NORTH, true);
+    updateFrom(input, {&first, &second});
+    CHECK(input.pressed(Action::Jump));
+    CHECK(input.axis(Axis::MoveForward) == 0.0f);
+
+    second.unplug(); // back to the first one
+    first.setButton(SDL_GAMEPAD_BUTTON_SOUTH, true);
+    updateFrom(input, {&first, &second});
+    CHECK_FALSE(input.held(Action::Jump));
+    CHECK(input.pressed(Action::Activate));
+}
+
+TEST_CASE("The controller does nothing while another program is in front")
+{
+    TestController controller;
+    SdlInput input(nullptr);
+    updateFrom(input, {&controller}); // plugs it in
+    controller.setAxis(SDL_GAMEPAD_AXIS_LEFTY, -1.0f);
+    updateFrom(input, {&controller});
+    REQUIRE(input.held(Action::MoveForward));
+
+    sendFocusLost(input);
+    controller.setAxis(SDL_GAMEPAD_AXIS_LEFTY, -0.9f);
+    controller.setButton(SDL_GAMEPAD_BUTTON_NORTH, true);
+    updateFrom(input, {&controller});
+    CHECK(input.axis(Axis::MoveForward) == 0.0f);
+    CHECK_FALSE(input.pressed(Action::Jump));
+
+    SDL_Event event{};
+    event.type = SDL_EVENT_WINDOW_FOCUS_GAINED;
+    input.handleEvent(event);
+    controller.setAxis(SDL_GAMEPAD_AXIS_LEFTY, -1.0f);
+    updateFrom(input, {&controller});
+    CHECK(input.axis(Axis::MoveForward) == 1.0f);
+}
+
+TEST_CASE("The controller rumbles, and the strength is limited")
+{
+    TestController controller;
+    SdlInput input(nullptr);
+    input.rumble(1.0f, 1.0f); // nothing is plugged in yet
+    updateFrom(input, {&controller});
+
+    input.rumble(0.5f, 1.0f);
+    CHECK(controller.rumblePower == 0xFFFF / 2);
+
+    input.rumble(5.0f, 1.0f);
+    CHECK(controller.rumblePower == 0xFFFF);
 }

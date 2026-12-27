@@ -1,8 +1,10 @@
 #include "sdl_input.h"
 #include "sdl_window.h"
+#include "stick.h"
 
 #include <SDL3/SDL.h>
 
+#include <algorithm>
 #include <string>
 
 namespace eclipse::platform {
@@ -83,6 +85,41 @@ namespace eclipse::platform {
                 default:                        return std::nullopt;
             }
         }
+
+        // Empty for buttons that the game does not use, such as the Xbox button
+        std::optional<ControllerButton> toControllerButton(int sdlButton)
+        {
+            switch (sdlButton) {
+                case SDL_GAMEPAD_BUTTON_SOUTH:          return ControllerButton::South;
+                case SDL_GAMEPAD_BUTTON_EAST:           return ControllerButton::East;
+                case SDL_GAMEPAD_BUTTON_WEST:           return ControllerButton::West;
+                case SDL_GAMEPAD_BUTTON_NORTH:          return ControllerButton::North;
+                case SDL_GAMEPAD_BUTTON_LEFT_SHOULDER:  return ControllerButton::LeftShoulder;
+                case SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER: return ControllerButton::RightShoulder;
+                case SDL_GAMEPAD_BUTTON_LEFT_STICK:     return ControllerButton::LeftStickClick;
+                case SDL_GAMEPAD_BUTTON_RIGHT_STICK:    return ControllerButton::RightStickClick;
+                case SDL_GAMEPAD_BUTTON_DPAD_UP:        return ControllerButton::DpadUp;
+                case SDL_GAMEPAD_BUTTON_DPAD_DOWN:      return ControllerButton::DpadDown;
+                case SDL_GAMEPAD_BUTTON_DPAD_LEFT:      return ControllerButton::DpadLeft;
+                case SDL_GAMEPAD_BUTTON_DPAD_RIGHT:     return ControllerButton::DpadRight;
+                case SDL_GAMEPAD_BUTTON_START:          return ControllerButton::Start;
+                case SDL_GAMEPAD_BUTTON_BACK:           return ControllerButton::Back;
+                default:                                return std::nullopt;
+            }
+        }
+
+        // SDL gives -32768 to 32767 for sticks, and 0 to 32767 for triggers
+        float toAmount(Sint16 sdlValue)
+        {
+            return static_cast<float>(sdlValue) / SDL_JOYSTICK_AXIS_MAX;
+        }
+
+        // In SDL, down is positive.
+        StickPosition readStick(SDL_Gamepad* controller, SDL_GamepadAxis x, SDL_GamepadAxis y)
+        {
+            return applyDeadZone({toAmount(SDL_GetGamepadAxis(controller, x)),
+                                  -toAmount(SDL_GetGamepadAxis(controller, y))});
+        }
     } // namespace
 
     SdlInput::SdlInput(Window* window) : m_window(window)
@@ -90,6 +127,10 @@ namespace eclipse::platform {
         if (m_window) {
             m_sdlWindow = sdlHandle(*m_window);
             setSdlEventHandler(*m_window, [this](const SDL_Event& event) { handleEvent(event); });
+
+            // The game also works without controllers, so a failure here is fine.
+            // SDL reports the ones that are already plugged in as new.
+            m_controllersStarted = SDL_InitSubSystem(SDL_INIT_GAMEPAD);
         }
     }
 
@@ -98,7 +139,14 @@ namespace eclipse::platform {
         if (m_window) {
             setSdlEventHandler(*m_window, {});
         }
+        for (SDL_Gamepad* controller : m_controllers) {
+            SDL_CloseGamepad(controller);
+        }
+        if (m_controllersStarted) {
+            SDL_QuitSubSystem(SDL_INIT_GAMEPAD);
+        }
     }
+
 
     void SdlInput::handleEvent(const SDL_Event& event)
     {
@@ -109,7 +157,7 @@ namespace eclipse::platform {
                     break;
                 }
                 if (const std::optional<Key> key = toKey(event.key.scancode)) {
-                    setInput(*key, event.key.down);
+                    setInput(*key, event.key.down ? 1.0f : 0.0f);
                 }
                 break;
 
@@ -125,8 +173,8 @@ namespace eclipse::platform {
                 if (event.wheel.integer_y != 0) {
                     const MouseButton step = event.wheel.integer_y > 0 ? MouseButton::WheelUp
                                                                        : MouseButton::WheelDown;
-                    setInput(step, true);
-                    setInput(step, false); // a wheel cannot be held
+                    setInput(step, 1.0f);
+                    setInput(step, 0.0f); // a wheel cannot be held
                 }
                 break;
 
@@ -144,9 +192,33 @@ namespace eclipse::platform {
 
             // Keys that are let go in another program are never reported here.
             case SDL_EVENT_WINDOW_FOCUS_LOST:
+                m_hasFocus = false;
                 m_actions.releaseAll();
                 releaseMouse();
                 m_nextPressedInput.reset();
+                break;
+
+            case SDL_EVENT_WINDOW_FOCUS_GAINED:
+                m_hasFocus = true;
+                break;
+
+            case SDL_EVENT_GAMEPAD_ADDED:
+                addController(SDL_OpenGamepad(event.gdevice.which));
+                break;
+
+            case SDL_EVENT_GAMEPAD_REMOVED:
+                removeController(SDL_GetGamepadFromID(event.gdevice.which));
+                break;
+
+            case SDL_EVENT_GAMEPAD_BUTTON_DOWN:
+            case SDL_EVENT_GAMEPAD_BUTTON_UP:
+                setControllerButton(SDL_GetGamepadFromID(event.gbutton.which),
+                                    event.gbutton.button, event.gbutton.down);
+                break;
+
+            case SDL_EVENT_GAMEPAD_AXIS_MOTION:
+                setControllerAxis(SDL_GetGamepadFromID(event.gaxis.which), event.gaxis.axis,
+                                  toAmount(event.gaxis.value));
                 break;
 
             default:
@@ -194,28 +266,41 @@ namespace eclipse::platform {
         return {};
     }
 
-    void SdlInput::setInput(const Binding& input, bool down)
+    void SdlInput::rumble(float strength, float seconds)
     {
-        m_actions.setInput(input, down ? 1.0f : 0.0f);
-        if (down) {
+        if (!m_controller) {
+            return;
+        }
+        const auto power = static_cast<Uint16>(std::clamp(strength, 0.0f, 1.0f) * 0xFFFF);
+        // SDL stops after about a minute anyway.
+        const auto milliseconds = static_cast<Uint32>(std::clamp(seconds, 0.0f, 60.0f) * 1000.0f);
+
+        // Fails if the controller cannot rumble, and then there is nothing to do.
+        SDL_RumbleGamepad(m_controller, power, power, milliseconds);
+    }
+
+    void SdlInput::setInput(const Binding& input, float amount)
+    {
+        if (m_actions.setInput(input, amount)) {
             m_nextPressedInput = input;
         }
     }
 
     void SdlInput::setMouseButton(int sdlButton, bool down)
     {
+        const float amount = down ? 1.0f : 0.0f;
         switch (sdlButton) {
             case SDL_BUTTON_LEFT:
-                setInput(MouseButton::Left, down);
+                setInput(MouseButton::Left, amount);
                 m_left = {down, m_left.clicked || down};
                 break;
             case SDL_BUTTON_RIGHT:
-                setInput(MouseButton::Right, down);
+                setInput(MouseButton::Right, amount);
                 m_right = {down, m_right.clicked || down};
                 break;
-            case SDL_BUTTON_MIDDLE: setInput(MouseButton::Middle, down);  break;
-            case SDL_BUTTON_X1:     setInput(MouseButton::Back, down);    break;
-            case SDL_BUTTON_X2:     setInput(MouseButton::Forward, down); break;
+            case SDL_BUTTON_MIDDLE: setInput(MouseButton::Middle, amount);  break;
+            case SDL_BUTTON_X1:     setInput(MouseButton::Back, amount);    break;
+            case SDL_BUTTON_X2:     setInput(MouseButton::Forward, amount); break;
             default:                break;
         }
     }
@@ -226,6 +311,87 @@ namespace eclipse::platform {
         m_right = {};
         m_nextMouse.movement = {};
         m_nextMouse.wheel = 0.0f;
+    }
+
+    void SdlInput::addController(SDL_Gamepad* controller)
+    {
+        if (!controller) {
+            return; // SDL could not open it
+        }
+        m_controllers.push_back(controller);
+        if (!m_controller) {
+            m_controller = controller;
+        }
+    }
+
+    void SdlInput::removeController(SDL_Gamepad* controller)
+    {
+        if (!controller) {
+            return; // it was never opened
+        }
+        std::erase(m_controllers, controller);
+        if (controller == m_controller) {
+            m_actions.release(Device::Controller);
+            m_controller = m_controllers.empty() ? nullptr : m_controllers.front();
+        }
+        SDL_CloseGamepad(controller);
+    }
+
+    void SdlInput::setControllerButton(SDL_Gamepad* controller, int sdlButton, bool down)
+    {
+        if (!m_hasFocus) {
+            return;
+        }
+        if (down && controller != m_controller) {
+            m_actions.release(Device::Controller); // the player picked up another one
+            m_controller = controller;
+        }
+        if (controller != m_controller) {
+            return;
+        }
+        if (const std::optional<ControllerButton> button = toControllerButton(sdlButton)) {
+            setInput(*button, down ? 1.0f : 0.0f);
+        }
+    }
+
+    void SdlInput::setControllerAxis(SDL_Gamepad* controller, int sdlAxis, float amount)
+    {
+        // SDL still reports a stick that moves back while another program is in front.
+        if (!m_hasFocus || controller != m_controller) {
+            return;
+        }
+
+        switch (sdlAxis) {
+            // The dead zone needs both directions, so read the whole stick.
+            case SDL_GAMEPAD_AXIS_LEFTX:
+            case SDL_GAMEPAD_AXIS_LEFTY: {
+                const StickPosition stick =
+                    readStick(controller, SDL_GAMEPAD_AXIS_LEFTX, SDL_GAMEPAD_AXIS_LEFTY);
+                setInput(ControllerButton::LeftStickUp, stick.y);
+                setInput(ControllerButton::LeftStickDown, -stick.y);
+                setInput(ControllerButton::LeftStickLeft, -stick.x);
+                setInput(ControllerButton::LeftStickRight, stick.x);
+                break;
+            }
+            case SDL_GAMEPAD_AXIS_RIGHTX:
+            case SDL_GAMEPAD_AXIS_RIGHTY: {
+                const StickPosition stick =
+                    readStick(controller, SDL_GAMEPAD_AXIS_RIGHTX, SDL_GAMEPAD_AXIS_RIGHTY);
+                setInput(ControllerButton::RightStickUp, stick.y);
+                setInput(ControllerButton::RightStickDown, -stick.y);
+                setInput(ControllerButton::RightStickLeft, -stick.x);
+                setInput(ControllerButton::RightStickRight, stick.x);
+                break;
+            }
+            case SDL_GAMEPAD_AXIS_LEFT_TRIGGER:
+                setInput(ControllerButton::LeftTrigger, amount);
+                break;
+            case SDL_GAMEPAD_AXIS_RIGHT_TRIGGER:
+                setInput(ControllerButton::RightTrigger, amount);
+                break;
+            default:
+                break;
+        }
     }
 
     Result<std::unique_ptr<Input>> createInput(Window& window)
