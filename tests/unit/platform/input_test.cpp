@@ -122,9 +122,11 @@ TEST_CASE("Placeholder input lets go of the mouse buttons when the context chang
     mouse.cursorX = 640.0f;
     mouse.leftDown = true;
     mouse.rightDown = true;
+    mouse.movement = {3.0f, 2.0f};
     input->setMouse(mouse);
     input->update();
     mouse.wheel = 1.0f;
+    mouse.movement = {5.0f, 1.0f};
     input->setMouse(mouse); // still waiting for update()
 
     input->setContext(InputContext::Menu);
@@ -133,6 +135,7 @@ TEST_CASE("Placeholder input lets go of the mouse buttons when the context chang
         CHECK_FALSE(input->mouse().leftDown);
         CHECK_FALSE(input->mouse().rightDown);
         CHECK(input->mouse().wheel == 0.0f);
+        CHECK(input->mouse().movement == MouseMovement{});
         CHECK(input->mouse().cursorX == 640.0f); // the cursor stays where it is
         input->update();
     }

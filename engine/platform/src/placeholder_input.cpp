@@ -46,6 +46,7 @@ namespace eclipse::platform {
                     frame->mouse.wheel = 0.0f;
                     frame->mouse.leftDown = false;
                     frame->mouse.rightDown = false;
+                    frame->mouse.movement = {};
                 }
             }
 
