@@ -18,7 +18,7 @@ TEST_CASE("Placeholder input starts with nothing pressed")
     CHECK_FALSE(input->pressedInput().has_value());
     CHECK(input->context() == InputContext::OnFoot);
     CHECK(input->lastDevice() == Device::KeyboardMouse);
-    CHECK(input->bindings().all().empty());
+    CHECK_FALSE(input->bindings().all().empty());
 }
 
 TEST_CASE("Placeholder input presses an action for one frame and holds it until release")
@@ -31,7 +31,7 @@ TEST_CASE("Placeholder input presses an action for one frame and holds it until 
     input->update();
     CHECK(input->pressed(Action::Jump));
     CHECK(input->held(Action::Jump));
-    CHECK_FALSE(input->pressed(Action::Attack));
+    CHECK_FALSE(input->pressed(Action::UseRightHand));
 
     input->update();
     CHECK_FALSE(input->pressed(Action::Jump));

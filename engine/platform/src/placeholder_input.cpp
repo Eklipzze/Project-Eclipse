@@ -82,8 +82,7 @@ namespace eclipse::platform {
             void pressInput(Binding input) override
             {
                 m_next.pressedInput = input;
-                m_next.lastDevice = std::holds_alternative<ControllerButton>(input)
-                    ? Device::Controller : Device::KeyboardMouse;
+                m_next.lastDevice = deviceOf(input);
             }
         private:
             // Everything the input reports during one frame

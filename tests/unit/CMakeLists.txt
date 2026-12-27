@@ -9,6 +9,7 @@ add_executable(eclipse_unit_tests
     platform/sdl_window_test.cpp
     platform/resolutions_test.cpp
     platform/input_test.cpp
+    platform/input_bindings_test.cpp
 )
 
 target_link_libraries(eclipse_unit_tests PRIVATE eclipse_platform SDL3::SDL3 doctest::doctest)
