@@ -21,6 +21,27 @@ namespace eclipse::platform {
         bool operator==(const MouseMovement&) const = default;
     };
 
+    // Everything about the mouse during one frame
+    struct MouseState {
+        // For looking around. Not limited to -1 to 1 like Axis, and already a distance,
+        // so do not multiply it by the frame time
+        MouseMovement movement;
+
+        // Where the cursor is, in the same pixels as Window::sizeInPixels(). Starts at the
+        // top left, so y grows downward. Means nothing while the mouse is captured
+        float cursorX = 0.0f;
+        float cursorY = 0.0f;
+
+        // Steps the wheel turned. Positive is up, away from the player
+        float wheel = 0.0f;
+
+        // For clicking and dragging in menus. A quick click is down for one frame
+        bool leftDown = false;
+        bool rightDown = false;
+
+        bool operator==(const MouseState&) const = default;
+    };
+
     /*
     * Turns the keyboard, mouse and controllers into game actions.
     * Everything it reports stays the same until the next update() or setContext().
@@ -44,9 +65,8 @@ namespace eclipse::platform {
 
         virtual float axis(Axis axis) const = 0;
 
-        // Movement during the last frame. Not limited to -1 to 1 like axis(), and already
-        // a distance, so do not multiply it by the frame time
-        virtual MouseMovement mouseMovement() const = 0;
+        // For looking around and for menus. The game uses actions for everything else
+        virtual MouseState mouse() const = 0;
 
         // Chooses which bindings count. Inputs that are down during a change
         // do nothing in the new context until they are pressed again
@@ -86,8 +106,9 @@ namespace eclipse::platform {
         // context changes. press() does not change any axis
         virtual void setAxis(Axis axis, float value) = 0;
 
-        // Adds to the movement of the next frame
-        virtual void moveMouse(MouseMovement movement) = 0;
+        // Replaces the whole mouse state. Movement and wheel last for one frame, and the
+        // rest stays until it is set again. A context change lets go of the buttons
+        virtual void setMouse(const MouseState& mouse) = 0;
 
         // Makes pressedInput() report this for one frame, and lastDevice() its device.
         // Does not press the action it is bound to

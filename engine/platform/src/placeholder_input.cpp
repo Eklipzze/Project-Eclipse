@@ -16,7 +16,8 @@ namespace eclipse::platform {
 
                 // These last for one frame. Held actions and axes stay up as they are
                 m_next.pressed.clear();
-                m_next.mouseMovement = {};
+                m_next.mouse.movement = {};
+                m_next.mouse.wheel = 0.0f;
                 m_next.pressedInput.reset();
             }
 
@@ -29,7 +30,7 @@ namespace eclipse::platform {
                 return found != m_current.axes.end() ? found->second : 0.0f;
             }
 
-            MouseMovement mouseMovement() const override { return m_current.mouseMovement; }
+            MouseState mouse() const override { return m_current.mouse; }
 
             void setContext(InputContext context) override
             {
@@ -42,6 +43,10 @@ namespace eclipse::platform {
                     frame->pressed.clear();
                     frame->held.clear();
                     frame->axes.clear();
+                    frame->mouse.wheel = 0.0f;
+                    frame->mouse.leftDown = false;
+                    frame->mouse.rightDown = false;
+                    frame->mouse.movement = {};
                 }
             }
 
@@ -73,11 +78,7 @@ namespace eclipse::platform {
                 m_next.axes[axis] = std::clamp(value, -1.0f, 1.0f);
             }
 
-            void moveMouse(MouseMovement movement) override
-            {
-                m_next.mouseMovement.x += movement.x;
-                m_next.mouseMovement.y += movement.y;
-            }
+            void setMouse(const MouseState& mouse) override { m_next.mouse = mouse; }
 
             void pressInput(Binding input) override
             {
@@ -90,7 +91,7 @@ namespace eclipse::platform {
                 std::set<Action> pressed;
                 std::set<Action> held;
                 std::map<Axis, float> axes;     // an axis that is missing is 0
-                MouseMovement mouseMovement;
+                MouseState mouse;
                 std::optional<Binding> pressedInput;
                 Device lastDevice = Device::KeyboardMouse;
             };

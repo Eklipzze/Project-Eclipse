@@ -14,7 +14,7 @@ TEST_CASE("Placeholder input starts with nothing pressed")
     CHECK_FALSE(input->pressed(Action::Jump));
     CHECK_FALSE(input->held(Action::Jump));
     CHECK(input->axis(Axis::MoveForward) == 0.0f);
-    CHECK(input->mouseMovement() == MouseMovement{});
+    CHECK(input->mouse() == MouseState{});
     CHECK_FALSE(input->pressedInput().has_value());
     CHECK(input->context() == InputContext::OnFoot);
     CHECK(input->lastDevice() == Device::KeyboardMouse);
@@ -83,17 +83,62 @@ TEST_CASE("Placeholder input keeps axis values, limited to -1 to 1")
     }
 }
 
-TEST_CASE("Placeholder input adds up mouse movement for one frame")
+TEST_CASE("Placeholder input reports mouse movement and the wheel for one frame")
 {
     const std::unique_ptr<PlaceholderInput> input = createPlaceholderInput();
+    MouseState mouse;
+    mouse.movement = {4.0f, 6.0f};
+    mouse.wheel = 1.0f;
 
-    input->moveMouse({1.0f, 2.0f});
-    input->moveMouse({3.0f, 4.0f});
-    input->update();
-    CHECK(input->mouseMovement() == MouseMovement{4.0f, 6.0f});
+    input->setMouse(mouse);
+    CHECK(input->mouse() == MouseState{}); // nothing changes before update()
 
     input->update();
-    CHECK(input->mouseMovement() == MouseMovement{});
+    CHECK(input->mouse() == mouse);
+
+    input->update();
+    CHECK(input->mouse() == MouseState{});
+}
+
+TEST_CASE("Placeholder input keeps the cursor position and mouse buttons")
+{
+    const std::unique_ptr<PlaceholderInput> input = createPlaceholderInput();
+    MouseState mouse;
+    mouse.cursorX = 640.0f;
+    mouse.cursorY = 360.0f;
+    mouse.leftDown = true;
+    input->setMouse(mouse);
+
+    for (int frame = 0; frame < 2; ++frame) {
+        input->update();
+        CHECK(input->mouse() == mouse);
+    }
+}
+
+TEST_CASE("Placeholder input lets go of the mouse buttons when the context changes")
+{
+    const std::unique_ptr<PlaceholderInput> input = createPlaceholderInput();
+    MouseState mouse;
+    mouse.cursorX = 640.0f;
+    mouse.leftDown = true;
+    mouse.rightDown = true;
+    mouse.movement = {3.0f, 2.0f};
+    input->setMouse(mouse);
+    input->update();
+    mouse.wheel = 1.0f;
+    mouse.movement = {5.0f, 1.0f};
+    input->setMouse(mouse); // still waiting for update()
+
+    input->setContext(InputContext::Menu);
+
+    for (int frame = 0; frame < 2; ++frame) {
+        CHECK_FALSE(input->mouse().leftDown);
+        CHECK_FALSE(input->mouse().rightDown);
+        CHECK(input->mouse().wheel == 0.0f);
+        CHECK(input->mouse().movement == MouseMovement{});
+        CHECK(input->mouse().cursorX == 640.0f); // the cursor stays where it is
+        input->update();
+    }
 }
 
 TEST_CASE("Placeholder input drops held and waiting input when the context changes")
