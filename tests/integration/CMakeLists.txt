@@ -6,6 +6,7 @@ add_executable(eclipse_integration_tests
     platform/window_mode_test.cpp
     platform/window_vsync_test.cpp
     platform/window_resolution_test.cpp
+    platform/input_test.cpp
 )
 
 target_link_libraries(eclipse_integration_tests PRIVATE

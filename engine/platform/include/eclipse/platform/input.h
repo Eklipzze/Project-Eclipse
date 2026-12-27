@@ -118,7 +118,7 @@ namespace eclipse::platform {
     };
 
     // Reads the real devices. The window must stay open for as long as the input is used.
-    // Not written yet, see issue #25
+    // Fails for a placeholder window. Create only one for each window
     Result<std::unique_ptr<Input>> createInput(Window& window);
 
     // Creates a pretend input that needs no window or devices, for tests

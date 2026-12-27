@@ -10,6 +10,10 @@ All platforms:
 - CMake 3.28+
 - A GPU and driver supporting OpenGL 4.6
 
+You do not need to install vcpkg. The first configure downloads a pinned copy and builds
+the libraries listed in `vcpkg.json`, so it needs an internet connection and takes a few
+minutes. This includes SDL3, which must be 3.2.12 or newer.
+
 Windows:
 
 - Visual Studio 2022 (tested with 17.11) with the **Desktop development with C++** workload (includes CMake)

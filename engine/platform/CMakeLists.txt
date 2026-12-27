@@ -6,6 +6,7 @@ add_library(eclipse_platform STATIC
     src/placeholder_input.cpp
     src/input_bindings.cpp
     src/action_state.cpp
+    src/sdl_input.cpp
 )
 
 target_include_directories(eclipse_platform PUBLIC include)

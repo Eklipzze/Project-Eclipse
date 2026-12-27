@@ -35,8 +35,8 @@ set(CMAKE_CXX_EXTENSIONS OFF)
 # --- Dependencies -----------------------------------------------------------
 # Libraries are listed in vcpkg.json; vcpkg builds them on first configure.
 
-# SDL3: window, OpenGL context, input and audio devices.
-find_package(SDL3 CONFIG REQUIRED)
+# 3.2.12 added the whole wheel steps that sdl_input.cpp uses.
+find_package(SDL3 3.2.12 CONFIG REQUIRED)
 
 # GLAD: OpenGL function loader (generated code, committed to the repo).
 add_library(glad STATIC external/glad/src/gl.c)
