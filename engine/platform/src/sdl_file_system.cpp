@@ -88,16 +88,16 @@ namespace eclipse::platform {
         const std::unique_ptr<char, decltype(&SDL_free)> user(
             SDL_GetPrefPath(nullptr, appName), SDL_free);
         if (!user) {
-            return Error{std::string("Could not find the settings folder: ") + SDL_GetError()};
+            return Error{std::string("Could not find the user's folder: ") + SDL_GetError()};
         }
 
-        const std::string settings = user.get();
+        const std::string base = user.get();
         FolderPaths paths;
         paths.install = install;
-        paths.settings = settings;
-        paths.saves = settings + "saves" + kSeparator;
-        paths.logs = settings + "logs" + kSeparator;
-        paths.mods = settings + "mods" + kSeparator;
+        paths.settings = base + "settings" + kSeparator;
+        paths.saves = base + "saves" + kSeparator;
+        paths.logs = base + "logs" + kSeparator;
+        paths.mods = base + "mods" + kSeparator;
         return paths;
     }
 

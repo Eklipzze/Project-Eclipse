@@ -7,6 +7,8 @@
 #include <fstream>
 #include <memory>
 #include <string>
+#include <cstddef>
+#include <vector>
 
 using namespace eclipse::platform;
 
@@ -26,22 +28,44 @@ TEST_CASE("The game's folders are found on this computer")
     const FolderPaths& paths = found.value();
 
     CHECK(std::filesystem::is_directory(toPath(paths.install)));
-    CHECK(std::filesystem::is_directory(toPath(paths.settings)));
 
-    // The separator at the end counts as an empty last part
-    const std::filesystem::path settings = toPath(paths.settings);
-    CHECK(settings.is_absolute());
-    CHECK(settings.parent_path().filename() == "ProjectEclipseTest");
-    CHECK(toPath(paths.saves) == settings / "saves" / "");
-    CHECK(toPath(paths.logs) == settings / "logs" / "");
-    CHECK(toPath(paths.mods) == settings / "mods" / "");
+    // The separator at the end counts as an empty last part, so go up twice
+    const std::filesystem::path user = toPath(paths.settings).parent_path().parent_path();
+    CHECK(user.is_absolute());
+    CHECK(user.filename() == "ProjectEclipseTest");
+    CHECK(std::filesystem::is_directory(user));
+    CHECK(toPath(paths.settings) == user / "settings" / "");
+    CHECK(toPath(paths.saves) == user / "saves" / "");
+    CHECK(toPath(paths.logs) == user / "logs" / "");
+    CHECK(toPath(paths.mods) == user / "mods" / "");
 
 #ifdef _WIN32
     // No folder for a company name in between
-    CHECK(settings.parent_path().parent_path().filename() == "Roaming");
+    CHECK(user.parent_path().filename() == "Roaming");
 #endif
 
-    std::filesystem::remove(settings); // only works while it is empty
+    std::filesystem::remove(user); // only works while it is empty
+}
+
+TEST_CASE("No game folder is inside another one")
+{
+    const auto found = findFolders("ProjectEclipseTest");
+    REQUIRE(found.hasValue());
+    const FolderPaths& paths = found.value();
+
+    const std::vector<std::string> folders{paths.install, paths.settings, paths.saves,
+                                           paths.logs, paths.mods};
+    for (std::size_t i = 0; i < folders.size(); ++i) {
+        for (std::size_t j = 0; j < folders.size(); ++j) {
+            if (i != j) {
+                CAPTURE(folders[i]);
+                CAPTURE(folders[j]);
+                CHECK_FALSE(folders[i].starts_with(folders[j]));
+            }
+        }
+    }
+
+    std::filesystem::remove(toPath(paths.settings).parent_path().parent_path());
 }
 
 TEST_CASE("The folders the game writes to are created")

@@ -33,8 +33,8 @@ public:
     // The game's folders, all inside this one. None of them exist yet
     eclipse::platform::FolderPaths folders() const
     {
-        return {folder("install"), folder("user"), folder("user/saves"), folder("user/logs"),
-                folder("user/mods")};
+        return {folder("install"), folder("user/settings"), folder("user/saves"),
+                folder("user/logs"), folder("user/mods")};
     }
 
 private:
