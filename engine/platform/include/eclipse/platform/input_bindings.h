@@ -6,6 +6,7 @@
 #include <variant>
 #include <vector>
 #include <optional>
+#include <string>
 
 namespace eclipse::platform {
 
@@ -119,6 +120,16 @@ namespace eclipse::platform {
         // Go back to the defaults, for one context or for all of them
         void reset(InputContext context);
         void resetAll();
+
+        // For the settings file. One line per action, such as
+        // "OnFoot.Jump = Key:Space, Controller:North"
+        std::string toText() const;
+
+        // Replaces every binding with the ones in the text, which holds nothing else.
+        // Whatever is missing gets its default. Lines that start with # are comments.
+        // Skips lines with a mistake, and inputs that another action already uses.
+        // Returns every line that was not used completely
+        std::vector<std::string> fromText(const std::string& text);
 
     private:
         std::vector<ActionBinding> m_bindings;
