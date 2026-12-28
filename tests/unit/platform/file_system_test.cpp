@@ -229,3 +229,20 @@ TEST_CASE("Placeholder file system only gives files a time")
     CHECK(listed.value()[0].modified == std::chrono::system_clock::time_point{});
     CHECK(listed.value()[1].modified != std::chrono::system_clock::time_point{});
 }
+
+TEST_CASE("Placeholder file system refuses names that are not allowed")
+{
+    const std::unique_ptr<PlaceholderFileSystem> files = createPlaceholderFileSystem();
+    const FilePath path{Folder::Mods, "../../escape.txt"};
+    const std::string expected = "Not a valid file name: ../../escape.txt";
+
+    CHECK_FALSE(files->exists(path));
+    CHECK(files->list(path).error().message.starts_with(expected));
+    CHECK(files->readFile(path).error().message.starts_with(expected));
+    CHECK(files->readText(path).error().message.starts_with(expected));
+    CHECK(files->writeText(path, "text").error().message.starts_with(expected));
+    CHECK(files->remove(path).error().message.starts_with(expected));
+    CHECK(files->fullPath(path).error().message.starts_with(expected));
+
+    CHECK(files->list({Folder::Mods, ""}).value().empty());
+}

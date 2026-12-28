@@ -15,6 +15,7 @@ add_executable(eclipse_unit_tests
     platform/stick_test.cpp
     platform/input_bindings_text_test.cpp
     platform/file_system_test.cpp
+    platform/file_name_test.cpp
 )
 
 target_link_libraries(eclipse_unit_tests PRIVATE eclipse_platform SDL3::SDL3 doctest::doctest)

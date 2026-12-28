@@ -1,4 +1,5 @@
 #include <eclipse/platform/file_system.h>
+#include "file_name.h"
 
 #include <map>
 #include <utility>
@@ -29,11 +30,15 @@ namespace eclipse::platform {
         public:
             bool exists(const FilePath& path) const override
             {
-                return isFile(path) || isFolder(path);
+                return checkFileName(path.name).hasValue() && (isFile(path) || isFolder(path));
             }
 
             Result<std::vector<FileInfo>> list(const FilePath& path) const override
             {
+                if (const Result<void> valid = checkFileName(path.name); !valid.hasValue()) {
+                    return valid.error();
+                }
+
                 if (!isFolder(path)) {
                     return Error{"There is no folder " + describe(path)};
                 }
@@ -68,6 +73,10 @@ namespace eclipse::platform {
 
             Result<std::vector<std::byte>> readFile(const FilePath& path) const override
             {
+                if (const Result<void> valid = checkFileName(path.name); !valid.hasValue()) {
+                    return valid.error();
+                }
+
                 const auto found = m_files.find({path.folder, path.name});
                 if(found == m_files.end()) {
                     return Error{"There is no file " + describe(path)};
@@ -101,6 +110,9 @@ namespace eclipse::platform {
 
             Result<std::string> fullPath(const FilePath& path) const override
             {
+                if (const Result<void> valid = checkFileName(path.name); !valid.hasValue()) {
+                    return valid.error();
+                }
                 return "placeholder/" + describe(path);
             }
 
@@ -154,6 +166,9 @@ namespace eclipse::platform {
 
             Result<void> checkCanChange(const FilePath& path) const
             {
+                if (const Result<void> valid = checkFileName(path.name); !valid.hasValue()) {
+                    return valid.error();
+                }
                 if (path.folder == Folder::Install) {
                     return Error{"The game cannot change its install folder: " + describe(path)};
                 }

@@ -9,6 +9,7 @@ add_library(eclipse_platform STATIC
     src/sdl_input.cpp
     src/input_bindings_text.cpp
     src/file_system.cpp
+    src/file_name.cpp
     src/placeholder_file_system.cpp
 )
 
