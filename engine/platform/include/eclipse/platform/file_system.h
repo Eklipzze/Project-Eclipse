@@ -87,6 +87,10 @@ namespace eclipse::platform {
         virtual void setWritesFail(bool fail) = 0;
     };
 
+    // Finds the game's folders, and creates the ones it writes to. Fails if that is not
+    // possible, for example because the disk is full. Create it once, when the game starts
+    Result<std::unique_ptr<FileSystem>> createFileSystem();
+
     // Creates a pretend file system that never touches the disk, for tests
     // and for work that starts before the real one is finished
     std::unique_ptr<PlaceholderFileSystem> createPlaceholderFileSystem();

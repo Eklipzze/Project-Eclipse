@@ -11,6 +11,7 @@ add_library(eclipse_platform STATIC
     src/file_system.cpp
     src/file_name.cpp
     src/placeholder_file_system.cpp
+    src/sdl_file_system.cpp
 )
 
 target_include_directories(eclipse_platform PUBLIC include)
