@@ -4,6 +4,7 @@
 
 #include <array>
 #include <cstddef>
+#include <chrono>
 #include <memory>
 #include <string>
 #include <vector>
@@ -157,4 +158,74 @@ TEST_CASE("Placeholder file system gives every file a different full path")
     REQUIRE(save.hasValue());
     REQUIRE(log.hasValue());
     CHECK(save.value() != log.value());
+}
+
+TEST_CASE("File system cleans up text that was edited by hand")
+{
+    const std::unique_ptr<PlaceholderFileSystem> files = createPlaceholderFileSystem();
+    const FilePath path{Folder::Settings, "settings.txt"};
+
+    files->addFile(path, "\xEF\xBB\xBF" "one\r\ntwo\nthree\r\n");
+    CHECK(files->readText(path).value() == "one\ntwo\nthree\n");
+
+    // Only a pair counts, and the mark only counts at the start
+    files->addFile(path, "a\rb\xEF\xBB\xBF");
+    CHECK(files->readText(path).value() == "a\rb\xEF\xBB\xBF");
+
+    files->addFile(path, "\xEF\xBB\xBF");
+    CHECK(files->readText(path).value().empty());
+}
+
+TEST_CASE("File system does not change the bytes of a file")
+{
+    const std::unique_ptr<PlaceholderFileSystem> files = createPlaceholderFileSystem();
+    const FilePath path{Folder::Saves, "quick.sav"};
+
+    REQUIRE(files->writeText(path, "\xEF\xBB\xBF" "a\r\n").hasValue());
+    CHECK(files->readFile(path).value().size() == 6);
+}
+
+TEST_CASE("Placeholder file system does not write inside a file")
+{
+    const std::unique_ptr<PlaceholderFileSystem> files = createPlaceholderFileSystem();
+    REQUIRE(files->writeText({Folder::Saves, "a"}, "text").hasValue());
+
+    CHECK_FALSE(files->writeText({Folder::Saves, "a/b"}, "text").hasValue());
+    CHECK_FALSE(files->writeText({Folder::Saves, "a/b/c"}, "text").hasValue());
+    CHECK(files->readText({Folder::Saves, "a"}).value() == "text");
+
+    // Neither a similar name nor a file in another folder is in the way
+    CHECK(files->writeText({Folder::Saves, "ab/c"}, "text").hasValue());
+    CHECK(files->writeText({Folder::Logs, "a/b"}, "text").hasValue());
+}
+
+TEST_CASE("Placeholder file system treats capital letters as different and sorts them first")
+{
+    const std::unique_ptr<PlaceholderFileSystem> files = createPlaceholderFileSystem();
+    files->addFile({Folder::Mods, "sword.png"}, "lower");
+    files->addFile({Folder::Mods, "Sword.png"}, "upper");
+    files->addFile({Folder::Mods, "armor.png"}, "armor");
+
+    CHECK(files->readText({Folder::Mods, "sword.png"}).value() == "lower");
+    CHECK(files->readText({Folder::Mods, "Sword.png"}).value() == "upper");
+
+    const auto listed = files->list({Folder::Mods, ""});
+    REQUIRE(listed.hasValue());
+    REQUIRE(listed.value().size() == 3);
+    CHECK(listed.value()[0].name == "Sword.png");
+    CHECK(listed.value()[1].name == "armor.png");
+    CHECK(listed.value()[2].name == "sword.png");
+}
+
+TEST_CASE("Placeholder file system only gives files a time")
+{
+    const std::unique_ptr<PlaceholderFileSystem> files = createPlaceholderFileSystem();
+    files->addFile({Folder::Mods, "Frost/manifest.json"}, "{}");
+    files->addFile({Folder::Mods, "readme.txt"}, "hello");
+
+    const auto listed = files->list({Folder::Mods, ""});
+    REQUIRE(listed.hasValue());
+    REQUIRE(listed.value().size() == 2);
+    CHECK(listed.value()[0].modified == std::chrono::system_clock::time_point{});
+    CHECK(listed.value()[1].modified != std::chrono::system_clock::time_point{});
 }

@@ -52,8 +52,10 @@ namespace eclipse::platform {
                     FileInfo info;
                     info.name = rest.substr(0, slash);
                     info.isFolder = slash != std::string::npos;
-                    info.size = info.isFolder ? 0 : file.data.size();
-                    info.modified = file.modified;
+                    if (!info.isFolder) {
+                        info.size = file.data.size();
+                        info.modified = file.modified;
+                    }
                     found[info.name] = info;
                 }
 
@@ -73,35 +75,19 @@ namespace eclipse::platform {
                 return found->second.data;
             }
 
-            Result<std::string> readText(const FilePath& path) const override
-            {
-                const Result<std::vector<std::byte>> data = readFile(path);
-                if (!data.hasValue()) {
-                    return data.error();
-                }
-
-                std::string text;
-                for (const std::byte byte : data.value()) {
-                    text.push_back(static_cast<char>(byte));
-                }
-                return text;
-            }
-
             Result<void> writeFile(const FilePath& path, std::span<const std::byte> data) override
             {
                 if (const Result<void> allowed = checkCanChange(path); !allowed.hasValue()) {
                     return allowed;
+                }
+                if (isInsideFile(path)) {
+                    return Error{"Could not write " + describe(path) + ": it is inside a file"};
                 }
                 if (m_writesFail) {
                     return Error{"Could not write " + describe(path) + ": the disk is full"};
                 }
                 store(path, data);
                 return {};
-            }
-
-            Result<void> writeText(const FilePath& path, std::string_view text) override
-            {
-                return writeFile(path, std::as_bytes(std::span(text)));
             }
 
             Result<void> remove(const FilePath& path) override
@@ -151,6 +137,19 @@ namespace eclipse::platform {
                 const auto next = m_files.lower_bound({path.folder, start});
                 return next != m_files.end() && next->first.first == path.folder
                     && next->first.second.starts_with(start);
+            }
+
+            // True for "a/b" if "a" is a file. A disk cannot have a file inside a file
+            bool isInsideFile(const FilePath& path) const
+            {
+                std::size_t slash = path.name.find('/');
+                while (slash != std::string::npos) {
+                    if (isFile({path.folder, path.name.substr(0, slash)})) {
+                        return true;
+                    }
+                    slash = path.name.find('/', slash + 1);
+                }
+                return false;
             }
 
             Result<void> checkCanChange(const FilePath& path) const

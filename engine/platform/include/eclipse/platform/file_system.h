@@ -18,7 +18,8 @@ namespace eclipse::platform {
 
     // A file or folder inside one of the game's folders.
     // The name is UTF-8 and uses / on every system, such as "FrostPeaks/manifest.json".
-    // An empty name means the folder itself
+    // An empty name means the folder itself. Capital letters count, so always write a name
+    // exactly as it is on the disk. Windows does not notice a mistake, but Linux does
     struct FilePath {
         Folder folder;
         std::string name;
@@ -29,7 +30,7 @@ namespace eclipse::platform {
         std::string name;   // without the folders before it
         bool isFolder = false;
         std::uint64_t size = 0; // in bytes, 0 for a folder
-        std::chrono::system_clock::time_point modified;
+        std::chrono::system_clock::time_point modified; // only for files
     };
 
     /*
@@ -50,20 +51,20 @@ namespace eclipse::platform {
         virtual bool exists(const FilePath& path) const = 0;
 
         // What is directly inside a folder, sorted by name.
-        // Fails if the folder does not exist
+        // Sorts byte by byte, so capital letters come first. Fails if the folder does not exist
         virtual Result<std::vector<FileInfo>> list(const FilePath& path) const = 0;
 
         // Reads a whole file. Fails if it is missing, is a folder or cannot be read
         virtual Result<std::vector<std::byte>> readFile(const FilePath& path) const = 0;
 
-        // Like readFile(), for text that people may have edited by hand.
-        // Lines always end with \n
-        virtual Result<std::string> readText(const FilePath& path) const = 0;
+        // Like readFile(), for text that people may have edited by hand. Turns \r\n into \n,
+        // and removes the mark (BOM) that some editors put at the start
+        Result<std::string> readText(const FilePath& path) const;
 
         // Replaces the whole file, and creates the folders before it if needed.
         // Fails for Install or if the disk is full. The old file is then unchanged
         virtual Result<void> writeFile(const FilePath& path, std::span<const std::byte> data) = 0;
-        virtual Result<void> writeText(const FilePath& path, std::string_view text) = 0;
+        Result<void> writeText(const FilePath& path, std::string_view text);
 
         // Deletes a file. Succeeds if it is already gone. Fails for folders and Install
         virtual Result<void> remove(const FilePath& path) = 0;
