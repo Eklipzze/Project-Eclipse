@@ -2,7 +2,6 @@
 
 #include <algorithm>
 #include <cstddef>
-#include <iterator>
 #include <sstream>
 
 namespace eclipse::platform {
@@ -263,7 +262,7 @@ namespace eclipse::platform {
         std::string lineText;
         while (std::getline(stream, lineText)) {
             lineText = withoutSpacesAround(lineText);
-            if (lineText.empty()) {
+            if (lineText.empty() || lineText.front() == '#') {
                 continue;
             }
 
@@ -281,8 +280,8 @@ namespace eclipse::platform {
         }
 
         // Use all lines at once, because two actions may have swapped their inputs. While
-        // an input is used twice, drop the last line that causes it and start again. This
-        // always ends, because the defaults never use an input twice.
+        // an input is used twice, take it out of the last line that causes it and start
+        // again. This always ends, because the defaults never use an input twice.
         while (true) {
             m_bindings = defaults;
             for (const Line& line : lines) {
@@ -291,17 +290,21 @@ namespace eclipse::platform {
                 }
             }
 
-            const auto clash = std::find_if(lines.rbegin(), lines.rend(), [&](const Line& line) {
-                return std::any_of(line.bindings.begin(), line.bindings.end(),
-                    [&](const ActionBinding& entry) {
-                        return !contains(defaults, entry) && isTaken(m_bindings, entry);
-                    });
+            const auto clashes = [&](const ActionBinding& entry) {
+                return !contains(defaults, entry) && isTaken(m_bindings, entry);
+            };
+            const auto found = std::find_if(lines.rbegin(), lines.rend(), [&](const Line& line) {
+                return std::any_of(line.bindings.begin(), line.bindings.end(), clashes);
             });
-            if (clash == lines.rend()) {
+            if (found == lines.rend()) {
                 return skipped;
             }
-            skipped.push_back(clash->text);
-            lines.erase(std::next(clash).base());
+
+            // The line's input for the other device still counts.
+            std::erase_if(found->bindings, clashes);
+            if (std::find(skipped.begin(), skipped.end(), found->text) == skipped.end()) {
+                skipped.push_back(found->text);
+            }
         }
     }
 } // namespace eclipse::platform

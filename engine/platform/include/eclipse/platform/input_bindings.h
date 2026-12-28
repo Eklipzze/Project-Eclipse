@@ -125,9 +125,10 @@ namespace eclipse::platform {
         // "OnFoot.Jump = Key:Space, Controller:North"
         std::string toText() const;
 
-        // Replaces every binding with the ones in the text. Whatever is missing from it
-        // gets its default. Returns the lines that were skipped, because they have a
-        // mistake or use an input that another action already uses
+        // Replaces every binding with the ones in the text, which holds nothing else.
+        // Whatever is missing gets its default. Lines that start with # are comments.
+        // Skips lines with a mistake, and inputs that another action already uses.
+        // Returns every line that was not used completely
         std::vector<std::string> fromText(const std::string& text);
 
     private:

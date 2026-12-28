@@ -134,6 +134,15 @@ TEST_CASE("Lines with a mistake are skipped and the others still count")
     CHECK(sameBindings(bindings, expected));
 }
 
+TEST_CASE("Comments are ignored")
+{
+    InputBindings bindings;
+    CHECK(bindings.fromText("# my keys\n  # OnFoot.Jump = Key:B\nOnFoot.Jump = Key:G\n")
+          == Lines{});
+    CHECK(keyboardMouse(bindings, Action::Jump) == Binding{Key::G});
+}
+
+
 TEST_CASE("The first line counts when an action is in the text twice")
 {
     InputBindings bindings;
@@ -148,6 +157,23 @@ TEST_CASE("Two actions can swap their inputs")
     CHECK(bindings.fromText("OnFoot.Jump = Key:E\nOnFoot.Activate = Key:Space\n") == Lines{});
     CHECK(keyboardMouse(bindings, Action::Jump) == Binding{Key::E});
     CHECK(keyboardMouse(bindings, Action::Activate) == Binding{Key::Space});
+}
+
+TEST_CASE("An input that is already used does not affect the other device")
+{
+    // Activate has South, so Jump keeps its default there but still gets G.
+    InputBindings bindings;
+    CHECK(bindings.fromText("OnFoot.Jump = Key:G, Controller:South\n")
+          == Lines{"OnFoot.Jump = Key:G, Controller:South"});
+    CHECK(keyboardMouse(bindings, Action::Jump) == Binding{Key::G});
+    CHECK(controller(bindings, Action::Jump) == Binding{ControllerButton::North});
+
+    // Both inputs are used, one of them only after the other line lost its own. The line
+    // is still reported once.
+    CHECK(bindings.fromText("OnFoot.Jump = Key:LeftCtrl, Controller:South\n"
+                            "OnFoot.Sneak = Key:E\n")
+          == Lines{"OnFoot.Sneak = Key:E", "OnFoot.Jump = Key:LeftCtrl, Controller:South"});
+    CHECK(sameBindings(bindings, InputBindings()));
 }
 
 TEST_CASE("Two actions never end up on the same input")
