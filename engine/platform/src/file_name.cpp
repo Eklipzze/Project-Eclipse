@@ -1,11 +1,17 @@
 #include "file_name.h"
 
 #include <algorithm>
+#include <cstdint>
 #include <string>
 
 namespace eclipse::platform {
 
     namespace {
+
+        // Windows allows 260 characters for a whole path. This leaves room for the game's
+        // folders in front, and for the .tmp that is added while writing
+        constexpr std::size_t kMaxPartLength = 100; // in bytes
+        constexpr std::size_t kMaxNameLength = 180;
 
         // Only changes A to Z, which is enough for the names below
         std::string lowercase(std::string_view text)
@@ -27,11 +33,65 @@ namespace eclipse::platform {
                 name.pop_back();
             }
 
-            if (name == "con" || name == "prn" || name == "aux" || name == "nul") {
+            if (name == "con" || name == "prn" || name == "aux" || name == "nul"
+                || name == "conin$" || name == "conout$") {
                 return true;
             }
-            return name.size() == 4 && (name.starts_with("com") || name.starts_with("lpt"))
-                && name[3] >= '1' && name[3] <= '9';
+            if (!name.starts_with("com") && !name.starts_with("lpt")) {
+                return false;
+            }
+
+            // Windows also counts the small raised digits 1, 2 and 3
+            const std::string number = name.substr(3);
+            return (number.size() == 1 && number[0] >= '1' && number[0] <= '9')
+                || number == "\xC2\xB9" || number == "\xC2\xB2" || number == "\xC2\xB3";
+        }
+
+        // Windows has to convert names from UTF-8, so broken text could open another file there
+        bool isUtf8(std::string_view text)
+        {
+            std::size_t position = 0;
+            while (position < text.size()) {
+                // The first byte tells how many bytes the character has
+                const auto first = static_cast<unsigned char>(text[position]);
+                std::size_t length = 1;
+                std::uint32_t character = first;
+                std::uint32_t smallest = 0; // a smaller character should use fewer bytes
+                if (first >= 0xF0 && first < 0xF8) {
+                    length = 4;
+                    character = first & 0x07u;
+                    smallest = 0x10000;
+                } else if (first >= 0xE0 && first < 0xF0) {
+                    length = 3;
+                    character = first & 0x0Fu;
+                    smallest = 0x800;
+                } else if (first >= 0xC0 && first < 0xE0) {
+                    length = 2;
+                    character = first & 0x1Fu;
+                    smallest = 0x80;
+                } else if (first >= 0x80) {
+                    return false;
+                }
+
+                if (length > text.size() - position) {
+                    return false; // cut off
+                }
+                for (std::size_t i = 1; i < length; ++i) {
+                    const auto next = static_cast<unsigned char>(text[position + i]);
+                    if (next < 0x80 || next >= 0xC0) {
+                        return false;
+                    }
+                    character = (character << 6) | (next & 0x3Fu);
+                }
+
+                // Unicode ends at 10FFFF, and D800 to DFFF are not characters
+                if (character < smallest || character > 0x10FFFF
+                    || (character >= 0xD800 && character <= 0xDFFF)) {
+                    return false;
+                }
+                position += length;
+            }
+            return true;
         }
 
         bool isForbidden(char character)
@@ -46,6 +106,9 @@ namespace eclipse::platform {
         {
             if (part.empty()) {
                 return "it has a / at the start or end, or two in a row";
+            }
+            if (part.size() > kMaxPartLength) {
+                return "no part can be longer than 100 bytes";
             }
             if (part == "." || part == "..") {
                 return "it cannot use . or .. as a folder";
@@ -75,7 +138,17 @@ namespace eclipse::platform {
         if (name.empty()) {
             return {};
         }
-
+        if (!isUtf8(name)) {
+            // Leave the broken bytes out of the message, so it can be shown and logged
+            std::string readable(name);
+            std::replace_if(readable.begin(), readable.end(),
+                [](char character) { return static_cast<unsigned char>(character) >= 0x80; }, '?');
+            return invalidName(readable, "it is not valid UTF-8 text");
+        }
+        if (name.size() > kMaxNameLength) {
+            return invalidName(name, "it cannot be longer than 180 bytes");
+        }
+        
         std::string_view rest = name;
         while (true) {
             const std::size_t slash = rest.find('/');
