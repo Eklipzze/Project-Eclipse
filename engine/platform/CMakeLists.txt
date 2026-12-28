@@ -8,6 +8,8 @@ add_library(eclipse_platform STATIC
     src/action_state.cpp
     src/sdl_input.cpp
     src/input_bindings_text.cpp
+    src/file_system.cpp
+    src/placeholder_file_system.cpp
 )
 
 target_include_directories(eclipse_platform PUBLIC include)
