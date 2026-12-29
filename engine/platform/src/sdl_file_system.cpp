@@ -50,6 +50,9 @@ namespace eclipse::platform {
                 if (info.type == SDL_PATHTYPE_DIRECTORY) {
                     return Error{describe(path) + " is a folder, not a file"};
                 }
+                if (info.type != SDL_PATHTYPE_FILE) {
+                    return Error{describe(path) + " is not a normal file, or is not downloaded"};
+                }
 
                 // The b keeps Windows from changing the line endings
                 const std::unique_ptr<SDL_IOStream, decltype(&SDL_CloseIO)> file(
