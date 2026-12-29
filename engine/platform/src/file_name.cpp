@@ -124,6 +124,18 @@ namespace eclipse::platform {
             }
             return {};
         }
+        
+        const char* folderName(Folder folder)
+        {
+            switch (folder) {
+                case Folder::Install:   return "install";
+                case Folder::Saves:     return "saves";
+                case Folder::Settings:  return "settings";
+                case Folder::Logs:      return "logs";
+                case Folder::Mods:      return "mods";
+            }
+            return "unknown";
+        }
 
         Error invalidName(std::string_view name, std::string_view problem)
         {
@@ -168,4 +180,9 @@ namespace eclipse::platform {
         return {};
     }
 
+    std::string describe(const FilePath& path)
+    {
+        return std::string(folderName(path.folder)) + "/" + path.name;
+    }
+    
 } // namespace eclipse::platform

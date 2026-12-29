@@ -8,24 +8,6 @@ namespace eclipse::platform {
 
     namespace {
 
-        const char* folderName(Folder folder)
-        {
-            switch(folder) {
-                case Folder::Install:   return "install";
-                case Folder::Saves:     return "saves";
-                case Folder::Settings:  return "settings";
-                case Folder::Logs:      return "logs";
-                case Folder::Mods:      return "mods";
-            }
-            return "unknown";
-        }
-
-        // For error messages, such as "saves/quick.sav"
-        std::string describe(const FilePath& path)
-        {
-            return std::string(folderName(path.folder)) + "/" + path.name;
-        }
-
         class PlaceholderFileSystemImpl final : public PlaceholderFileSystem {
         public:
             bool exists(const FilePath& path) const override

@@ -5,6 +5,7 @@
 #include <SDL3/SDL_error.h>
 #include <SDL3/SDL_filesystem.h>
 #include <SDL3/SDL_stdinc.h>
+#include <SDL3/SDL_iostream.h>
 
 #include <algorithm>
 #include <utility>
@@ -19,15 +20,55 @@ namespace eclipse::platform {
         constexpr char kSeparator = '/';
 #endif
 
+        // Adds SDL's own explanation to an error message
+        Error sdlError(const std::string& message)
+        {
+            return Error{message + ": " + SDL_GetError()};
+        }
+
         class SdlFileSystem final : public FileSystem {
         public:
             explicit SdlFileSystem(FolderPaths paths) : m_paths(std::move(paths)) {}
 
-            // Still to do: #44
-            bool exists(const FilePath&) const override { return false; }
-            Result<std::vector<std::byte>> readFile(const FilePath&) const override
+            bool exists(const FilePath& path) const override
             {
-                return Error{"Reading files is not implemented yet"};
+                const Result<std::string> realPath = fullPath(path);
+                return realPath.hasValue() && SDL_GetPathInfo(realPath.value().c_str(), nullptr);
+            }
+
+            Result<std::vector<std::byte>> readFile(const FilePath& path) const override
+            {
+                const Result<std::string> realPath = fullPath(path);
+                if (!realPath.hasValue()) {
+                    return realPath.error();
+                }
+
+                SDL_PathInfo info;
+                if (!SDL_GetPathInfo(realPath.value().c_str(), &info)) {
+                    return sdlError("Could not find " + describe(path));
+                }
+                if (info.type == SDL_PATHTYPE_DIRECTORY) {
+                    return Error{describe(path) + " is a folder, not a file"};
+                }
+
+                // The b keeps Windows from changing the line endings
+                const std::unique_ptr<SDL_IOStream, decltype(&SDL_CloseIO)> file(
+                    SDL_IOFromFile(realPath.value().c_str(), "rb"), SDL_CloseIO);
+                if (!file) {
+                    return sdlError("Could not open " + describe(path));
+                }
+
+                // If reading stops halfway, SDL still returns the first part. Only the status
+                // tells that something went wrong
+                std::size_t size = 0;
+                const std::unique_ptr<void, decltype(&SDL_free)> data(
+                    SDL_LoadFile_IO(file.get(), &size, false), SDL_free);
+                if (!data || SDL_GetIOStatus(file.get()) == SDL_IO_STATUS_ERROR) {
+                    return sdlError("Could not read " + describe(path));
+                }
+
+                const auto* bytes = static_cast<const std::byte*>(data.get());
+                return std::vector<std::byte>(bytes, bytes + size);
             }
 
             // Still to do: #45
