@@ -62,7 +62,8 @@ namespace eclipse::platform {
         Result<std::string> readText(const FilePath& path) const;
 
         // Replaces the whole file, and creates the folders before it if needed.
-        // Fails for Install or if the disk is full. The old file is then unchanged
+        // Fails for Install, inside a linked folder in Mods, or if the disk is full.
+        // The old file is then unchanged
         virtual Result<void> writeFile(const FilePath& path, std::span<const std::byte> data) = 0;
         Result<void> writeText(const FilePath& path, std::string_view text);
 
