@@ -6,9 +6,12 @@
 #include <SDL3/SDL_filesystem.h>
 #include <SDL3/SDL_stdinc.h>
 #include <SDL3/SDL_iostream.h>
+#include <SDL3/SDL_timer.h>
 
 #include <algorithm>
 #include <utility>
+#include <filesystem>
+#include <system_error>
 
 namespace eclipse::platform {
 
@@ -24,6 +27,43 @@ namespace eclipse::platform {
         Error sdlError(const std::string& message)
         {
             return Error{message + ": " + SDL_GetError()};
+        }
+
+        // Creates the file, and returns only when everything is really on the disk
+        bool writeNewFile(const std::string& path, std::span<const std::byte> data)
+        {
+            // The b keeps Windows from changing line endings
+            SDL_IOStream* file = SDL_IOFromFile(path.c_str(), "wb");
+            if (!file) {
+                return false;
+            }
+
+            // SDL can write a part at a time, for example when a disk is almost full
+            bool written = true;
+            while (written && !data.empty()) {
+                const std::size_t size = SDL_WriteIO(file, data.data(), data.size());
+                written = size > 0;
+                data = data.subspan(size);
+            }
+            written = written && SDL_FlushIO(file);
+
+            // Close it even after an error. This also frees it, so do it only once
+            const bool closed = SDL_CloseIO(file);
+            return written && closed;
+        }
+
+        // Gives the new file the name of the old one, which replaces it in one step.
+        // Virus scanners can keep a file open for a moment on Windows, so try a few times
+        bool replaceFile(const std::string& newFile, const std::string& oldFile)
+        {
+            constexpr int kTries = 5;
+            for (int i = 1; !SDL_RenamePath(newFile.c_str(), oldFile.c_str()); ++i) {
+                if (i == kTries) {
+                    return false;
+                }
+                SDL_Delay(20); // in milliseconds
+            }
+            return true;
         }
 
         class SdlFileSystem final : public FileSystem {
@@ -74,10 +114,33 @@ namespace eclipse::platform {
                 return std::vector<std::byte>(bytes, bytes + size);
             }
 
-            // Still to do: #45
-            Result<void> writeFile(const FilePath&, std::span<const std::byte>) override
+            Result<void> writeFile(const FilePath& path, std::span<const std::byte> data) override
             {
-                return Error{"Writing files is not implemented yet"};
+                const Result<std::string> realPath = pathToChange(path);
+                if (!realPath.hasValue()) {
+                    return realPath.error();
+                }
+                const std::string& target = realPath.value();
+
+                const std::string folder = target.substr(0, target.rfind(kSeparator));
+                if (!SDL_CreateDirectory(folder.c_str())) {
+                    return sdlError("Could not create the folder for " + describe(path));
+                }
+
+                // A crash can leave an old one behind. Delete it instead of writing over it,
+                // because it could be a link to a file somewhere else
+                const std::string temporary = target + ".tmp";
+                if (!SDL_RemovePath(temporary.c_str())) {
+                    return sdlError("Could not delete the old temporary file of " + describe(path));
+                }
+
+                if (!writeNewFile(temporary, data) || !replaceFile(temporary, target)) {
+                    // Make the message first, because deleting can change SDL's explanation
+                    const Error error = sdlError("Could not write " + describe(path));
+                    SDL_RemovePath(temporary.c_str());
+                    return error;
+                }
+                return {};
             }
 
             // Still to do: #46
@@ -102,6 +165,50 @@ namespace eclipse::platform {
             }
 
         private:
+
+            // The real path of a file the game wants to write or delete, or why it may not
+            Result<std::string> pathToChange(const FilePath& path) const
+            {
+                const Result<std::string> realPath = fullPath(path);
+                if (!realPath.hasValue()) {
+                    return realPath;
+                }
+                if (path.folder == Folder::Install) {
+                    return Error{"The game cannot change its install folder: " + describe(path)};
+                }
+
+                SDL_PathInfo info;
+                if (path.name.empty() || (SDL_GetPathInfo(realPath.value().c_str(), &info)
+                                          && info.type == SDL_PATHTYPE_DIRECTORY)) {
+                    return Error{describe(path) + " is a folder, not a file"};
+                }
+                if (path.folder == Folder::Mods && !hasOnlyRealFolders(realPath.value())) {
+                    return Error{"Could not change " + describe(path)
+                        + ": a folder in its name is a link or a file"};
+                }
+                return realPath;
+            }
+
+            // A mod could contain a link to any folder on the computer. Reading through one is
+            // fine, but changing files through it is not. SDL cannot recognize links
+            bool hasOnlyRealFolders(const std::string& realPath) const
+            {
+                std::size_t end = realPath.find(kSeparator, m_paths.mods.size());
+                while (end != std::string::npos) {
+                    const std::u8string folder(realPath.begin(), realPath.begin() + end);
+                    std::error_code ignored; // the type is then "none", which is refused
+                    const auto type = std::filesystem::symlink_status(folder, ignored).type();
+                    if (type == std::filesystem::file_type::not_found) {
+                        return true; // it will be created, and so will the ones after it
+                    }
+                    if (type != std::filesystem::file_type::directory) {
+                        return false;
+                    }
+                    end = realPath.find(kSeparator, end + 1);
+                }
+                return true;
+            }
+
             const std::string& folderPath(Folder folder) const
             {
                 switch (folder) {

@@ -4,6 +4,7 @@
 #include <doctest/doctest.h>
 
 #include <cstdio>
+#include <cstdlib>
 #include <utility>
 #include <filesystem>
 #include <fstream>
@@ -11,6 +12,9 @@
 #include <string>
 #include <cstddef>
 #include <vector>
+#include <iterator>
+#include <span>
+#include <system_error>
 
 #ifdef _WIN32
 #include <io.h>
@@ -47,6 +51,19 @@ namespace {
     std::string toString(const std::vector<std::byte>& data)
     {
         return {reinterpret_cast<const char*>(data.data()), data.size()};
+    }
+
+    // Reads a file without the file system under test
+    std::string contentsOf(const std::string& path)
+    {
+        std::ifstream file(toPath(path), std::ios::binary);
+        REQUIRE(file.good());
+        return {std::istreambuf_iterator<char>(file), std::istreambuf_iterator<char>()};
+    }
+
+    bool isOnDisk(const std::string& path)
+    {
+        return std::filesystem::exists(std::filesystem::symlink_status(toPath(path)));
     }
 
 } // namespace
@@ -267,6 +284,28 @@ TEST_CASE("Reading something that is not a file is an error with its name")
 }
 
 #ifdef _WIN32
+TEST_CASE("Writing never changes files outside the game's folders through a Windows junction")
+{
+    const TemporaryFolder temporary;
+    const FolderPaths paths = temporary.folders();
+    const auto files = openFiles(paths);
+    const std::filesystem::path outside = temporary.path() / "outside";
+    std::filesystem::create_directories(outside);
+    std::ofstream(outside / "a.txt") << "outside";
+
+    // Every user may create this kind of folder link, but only Windows itself has a command for it
+    const std::wstring command = L"mklink /J \"" + toPath(paths.mods + "Linked").wstring()
+        + L"\" \"" + outside.wstring() + L"\" >nul";
+    REQUIRE(_wsystem(command.c_str()) == 0);
+
+    CHECK(files->readText({Folder::Mods, "Linked/a.txt"}).value() == "outside");
+    CHECK_FALSE(files->writeText({Folder::Mods, "Linked/a.txt"}, "new").hasValue());
+    CHECK_FALSE(files->writeText({Folder::Mods, "Linked/New/a.txt"}, "new").hasValue());
+
+    CHECK(files->readText({Folder::Mods, "Linked/a.txt"}).value() == "outside");
+    CHECK_FALSE(std::filesystem::exists(outside / "New"));
+}
+
 TEST_CASE("A file that cannot be read completely is an error")
 {
     const TemporaryFolder temporary;
@@ -302,3 +341,162 @@ TEST_CASE("Files and folders exist, and missing or forbidden names do not")
     CHECK_FALSE(files->exists({Folder::Saves, "Frost/a.txt"}));
     CHECK_FALSE(files->exists({Folder::Mods, "../mods/Frost/a.txt"})); // it is there
 }
+
+TEST_CASE("Writing a file puts exactly its bytes on the disk")
+{
+    const TemporaryFolder temporary;
+    const FolderPaths paths = temporary.folders();
+    const auto files = openFiles(paths);
+
+    std::string contents("a\0b\r\n\x1A\xFF", 7);
+    SUBCASE("Small") {}
+    SUBCASE("Empty") { contents.clear(); }
+    SUBCASE("Large")
+    {
+        for (int i = 0; i < 3'000'000; ++i) {
+            contents.push_back(static_cast<char>(i % 251));
+        }
+    }
+
+    const FilePath path{Folder::Saves, "quick.sav"};
+    REQUIRE(files->writeFile(path, std::as_bytes(std::span(contents))).hasValue());
+
+    CHECK((contentsOf(paths.saves + "quick.sav") == contents));
+    CHECK((toString(files->readFile(path).value()) == contents));
+    CHECK_FALSE(isOnDisk(paths.saves + "quick.sav.tmp"));
+}
+
+TEST_CASE("Writing replaces the whole old file")
+{
+    const TemporaryFolder temporary;
+    const FolderPaths paths = temporary.folders();
+    const auto files = openFiles(paths);
+    putFile(paths.settings + "settings.txt", "a long old text");
+
+    REQUIRE(files->writeText({Folder::Settings, "settings.txt"}, "new\n").hasValue());
+    CHECK(contentsOf(paths.settings + "settings.txt") == "new\n");
+
+    REQUIRE(files->writeText({Folder::Settings, "settings.txt"}, "").hasValue());
+    CHECK(contentsOf(paths.settings + "settings.txt").empty());
+}
+
+TEST_CASE("Writing creates the folders before the file")
+{
+    const TemporaryFolder temporary;
+    const FolderPaths paths = temporary.folders();
+    const auto files = openFiles(paths);
+
+    REQUIRE(files->writeText({Folder::Mods, "Frost/Sk\xC3\xB6ll/a.txt"}, "a").hasValue());
+    CHECK(contentsOf(paths.mods + "Frost/Sk\xC3\xB6ll/a.txt") == "a");
+
+    // The player deleted the folder while the game runs
+    std::filesystem::remove_all(toPath(paths.saves));
+    REQUIRE(files->writeText({Folder::Saves, "quick.sav"}, "save").hasValue());
+    CHECK(contentsOf(paths.saves + "quick.sav") == "save");
+}
+
+TEST_CASE("An unfinished file from a crash does not stop the next write")
+{
+    const TemporaryFolder temporary;
+    const FolderPaths paths = temporary.folders();
+    const auto files = openFiles(paths);
+    putFile(paths.saves + "quick.sav", "old");
+    putFile(paths.saves + "quick.sav.tmp", "a long unfinished save");
+
+    REQUIRE(files->writeText({Folder::Saves, "quick.sav"}, "new").hasValue());
+    CHECK(contentsOf(paths.saves + "quick.sav") == "new");
+    CHECK_FALSE(isOnDisk(paths.saves + "quick.sav.tmp"));
+}
+
+TEST_CASE("The old file is unchanged when writing fails")
+{
+    const TemporaryFolder temporary;
+    const FolderPaths paths = temporary.folders();
+    const auto files = openFiles(paths);
+    putFile(paths.saves + "quick.sav", "old");
+
+    // A folder with a file in it cannot be deleted or written to, so it is in the way
+    putFile(paths.saves + "quick.sav.tmp/a.txt", "a");
+
+    const auto written = files->writeText({Folder::Saves, "quick.sav"}, "new");
+    REQUIRE_FALSE(written.hasValue());
+    CHECK(written.error().message.find("saves/quick.sav: ") != std::string::npos);
+    CHECK(contentsOf(paths.saves + "quick.sav") == "old");
+}
+
+TEST_CASE("Writing is refused where the game may not write")
+{
+    const TemporaryFolder temporary;
+    const FolderPaths paths = temporary.folders();
+    const auto files = openFiles(paths);
+    putFile(paths.install + "a.txt", "install");
+    putFile(paths.mods + "Frost/a.txt", "a");
+
+    const auto errorFor = [&](const FilePath& path) {
+        const auto written = files->writeText(path, "new");
+        REQUIRE_FALSE(written.hasValue());
+        return written.error().message;
+    };
+    CHECK(errorFor({Folder::Install, "a.txt"})
+        == "The game cannot change its install folder: install/a.txt");
+    CHECK(errorFor({Folder::Saves, ""}) == "saves/ is a folder, not a file");
+    CHECK(errorFor({Folder::Mods, "Frost"}) == "mods/Frost is a folder, not a file");
+    CHECK(errorFor({Folder::Mods, "Frost/a.txt/b.txt"}).starts_with(
+        "Could not change mods/Frost/a.txt/b.txt: "));
+    CHECK(errorFor({Folder::Mods, "../a.txt"}).starts_with("Not a valid file name: ../a.txt"));
+
+    CHECK(contentsOf(paths.install + "a.txt") == "install");
+    CHECK(contentsOf(paths.mods + "Frost/a.txt") == "a");
+    CHECK_FALSE(isOnDisk(paths.saves + ".tmp"));
+}
+
+TEST_CASE("Writing never changes files outside the game's folders through a link in a mod")
+{
+    const TemporaryFolder temporary;
+    const FolderPaths paths = temporary.folders();
+    const auto files = openFiles(paths);
+    const std::filesystem::path outside = temporary.path() / "outside";
+    std::filesystem::create_directories(outside);
+    std::ofstream(outside / "a.txt") << "outside";
+
+    std::error_code error;
+    std::filesystem::create_directory_symlink(outside, toPath(paths.mods + "Linked"), error);
+    if (error) {
+        MESSAGE("Skipped, because this Windows user may not create links");
+        return;
+    }
+    std::filesystem::create_symlink(outside / "a.txt", toPath(paths.mods + "b.txt.tmp"));
+
+    CHECK(files->readText({Folder::Mods, "Linked/a.txt"}).value() == "outside");
+    CHECK_FALSE(files->writeText({Folder::Mods, "Linked/a.txt"}, "new").hasValue());
+    CHECK_FALSE(files->writeText({Folder::Mods, "Linked/New/a.txt"}, "new").hasValue());
+    CHECK_FALSE(std::filesystem::exists(outside / "New"));
+
+    // The temporary file is a link here
+    CHECK(files->writeText({Folder::Mods, "b.txt"}, "new").hasValue());
+    CHECK(contentsOf(paths.mods + "b.txt") == "new");
+    CHECK(files->readText({Folder::Mods, "Linked/a.txt"}).value() == "outside");
+}
+
+#ifdef _WIN32
+TEST_CASE("The old file is unchanged when another program keeps it open")
+{
+    const TemporaryFolder temporary;
+    const FolderPaths paths = temporary.folders();
+    const auto files = openFiles(paths);
+    putFile(paths.saves + "quick.sav", "old");
+
+    std::FILE* other = _wfsopen(toPath(paths.saves + "quick.sav").c_str(), L"rb", _SH_DENYNO);
+    REQUIRE(other);
+    const auto written = files->writeText({Folder::Saves, "quick.sav"}, "new");
+    std::fclose(other); // before the checks, so the folder can always be deleted
+
+    REQUIRE_FALSE(written.hasValue());
+    CHECK(written.error().message.starts_with("Could not write saves/quick.sav: "));
+    CHECK(contentsOf(paths.saves + "quick.sav") == "old");
+    CHECK_FALSE(isOnDisk(paths.saves + "quick.sav.tmp"));
+
+    // It works again as soon as the other program is done
+    CHECK(files->writeText({Folder::Saves, "quick.sav"}, "new").hasValue());
+}
+#endif
