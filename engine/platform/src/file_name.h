@@ -1,7 +1,9 @@
 #pragma once
 
+#include <eclipse/platform/file_system.h>
 #include <eclipse/platform/result.h>
 
+#include <string>
 #include <string_view>
 
 namespace eclipse::platform {
@@ -12,4 +14,7 @@ namespace eclipse::platform {
     // An empty name is allowed, because it means the folder itself
     // Implements: NF-01, NF-09, TF-12
     Result<void> checkFileName(std::string_view name);
+
+    // For error messages, such as "saves/quick.sav"
+    std::string describe(const FilePath& path);
 } // namespace eclipse::platform
