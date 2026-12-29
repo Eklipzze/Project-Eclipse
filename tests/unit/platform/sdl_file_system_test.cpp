@@ -4,6 +4,7 @@
 #include <doctest/doctest.h>
 
 #include <cstdio>
+#include <cstdlib>
 #include <utility>
 #include <filesystem>
 #include <fstream>
@@ -283,6 +284,28 @@ TEST_CASE("Reading something that is not a file is an error with its name")
 }
 
 #ifdef _WIN32
+TEST_CASE("Writing never changes files outside the game's folders through a Windows junction")
+{
+    const TemporaryFolder temporary;
+    const FolderPaths paths = temporary.folders();
+    const auto files = openFiles(paths);
+    const std::filesystem::path outside = temporary.path() / "outside";
+    std::filesystem::create_directories(outside);
+    std::ofstream(outside / "a.txt") << "outside";
+
+    // Every user may create this kind of folder link, but only Windows itself has a command for it
+    const std::wstring command = L"mklink /J \"" + toPath(paths.mods + "Linked").wstring()
+        + L"\" \"" + outside.wstring() + L"\" >nul";
+    REQUIRE(_wsystem(command.c_str()) == 0);
+
+    CHECK(files->readText({Folder::Mods, "Linked/a.txt"}).value() == "outside");
+    CHECK_FALSE(files->writeText({Folder::Mods, "Linked/a.txt"}, "new").hasValue());
+    CHECK_FALSE(files->writeText({Folder::Mods, "Linked/New/a.txt"}, "new").hasValue());
+
+    CHECK(files->readText({Folder::Mods, "Linked/a.txt"}).value() == "outside");
+    CHECK_FALSE(std::filesystem::exists(outside / "New"));
+}
+
 TEST_CASE("A file that cannot be read completely is an error")
 {
     const TemporaryFolder temporary;
