@@ -66,6 +66,23 @@ namespace eclipse::platform {
             return true;
         }
 
+        // What is at this path. A link counts as a link, not as what it leads to
+        // SDL cannot tell them apart
+        std::filesystem::file_type typeOnDisk(const std::string& path)
+        {
+            std::error_code ignored;    // the type is then "none"
+            return std::filesystem::symlink_status(
+                std::u8string(path.begin(), path.end()), ignored).type();
+        }
+
+        // SDL calls this for everything in a folder. It is a C function,
+        // so it gets our list as a plain pointer
+        SDL_EnumerationResult SDLCALL addName(void* names, const char*, const char* name) noexcept
+        {
+            static_cast<std::vector<std::string>*>(names)->emplace_back(name);
+            return SDL_ENUM_CONTINUE;
+        }
+
         class SdlFileSystem final : public FileSystem {
         public:
             explicit SdlFileSystem(FolderPaths paths) : m_paths(std::move(paths)) {}
@@ -143,14 +160,65 @@ namespace eclipse::platform {
                 return {};
             }
 
-            // Still to do: #46
-            Result<std::vector<FileInfo>> list(const FilePath&) const override
+            Result<std::vector<FileInfo>> list(const FilePath& path) const override
             {
-                return Error{"Listing files is not implemented yet"};
+                const Result<std::string> realPath = fullPath(path);
+                if(!realPath.hasValue()) {
+                    return realPath.error();
+                }
+
+                std::vector<std::string> names;
+                if(!SDL_EnumerateDirectory(realPath.value().c_str(), addName, &names)) {
+                    return sdlError("Could not list " + describe(path));
+                }
+
+                // Every system has its own order. This one compares the plain bytes
+                std::sort(names.begin(), names.end());
+
+                std::vector<FileInfo> infos;
+                for(const std::string& name : names) {
+                    // Leave out .tmp files, and names that could not be opened later
+                    const Result<std::string> entry = fullPath(
+                        {path.folder, path.name.empty() ? name : path.name + "/" + name}
+                    );
+                    SDL_PathInfo found;
+
+                    if(!entry.hasValue() || !SDL_GetPathInfo(entry.value().c_str(), &found)) {
+                        continue;   // or it was deleted a moment ago
+                    }
+
+                    FileInfo info;
+                    info.name = name;
+                    info.isFolder = found.type == SDL_PATHTYPE_DIRECTORY;
+                    if(!info.isFolder) {
+                        info.size = found.size;
+                        info.modified = std::chrono::system_clock::time_point(
+                            std::chrono::duration_cast<std::chrono::system_clock::duration>(
+                                std::chrono::nanoseconds(found.modify_time)));
+                    }
+                    infos.push_back(std::move(info));
+                }
+                return infos;
             }
-            Result<void> remove(const FilePath&) override
+
+            Result<void> remove(const FilePath& path) override
             {
-                return Error{"Deleting files is not implemented yet"};
+                const Result<std::string> realPath = pathToChange(path);
+                if(!realPath.hasValue()) {
+                    return realPath.error();
+                }
+
+                if(!SDL_RemovePath(realPath.value().c_str())) {
+                    const Error error = sdlError("Could not delete " + describe(path));
+
+                    // On Windows, SDL also fails when the folder before the file is missing
+                    // The file is gone then, which is what the caller wanted
+
+                    if(typeOnDisk(realPath.value()) != std::filesystem::file_type::not_found) {
+                        return error;
+                    }
+                }
+                return {};
             }
 
             Result<std::string> fullPath(const FilePath& path) const override
@@ -190,14 +258,12 @@ namespace eclipse::platform {
             }
 
             // A mod could contain a link to any folder on the computer. Reading through one is
-            // fine, but changing files through it is not. SDL cannot recognize links
+            // fine, but changing files through it is not.
             bool hasOnlyRealFolders(const std::string& realPath) const
             {
                 std::size_t end = realPath.find(kSeparator, m_paths.mods.size());
                 while (end != std::string::npos) {
-                    const std::u8string folder(realPath.begin(), realPath.begin() + end);
-                    std::error_code ignored; // the type is then "none", which is refused
-                    const auto type = std::filesystem::symlink_status(folder, ignored).type();
+                    const auto type = typeOnDisk(realPath.substr(0, end));
                     if (type == std::filesystem::file_type::not_found) {
                         return true; // it will be created, and so will the ones after it
                     }

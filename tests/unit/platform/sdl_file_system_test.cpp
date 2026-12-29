@@ -5,6 +5,7 @@
 
 #include <cstdio>
 #include <cstdlib>
+#include <chrono>
 #include <utility>
 #include <filesystem>
 #include <fstream>
@@ -301,6 +302,7 @@ TEST_CASE("Writing never changes files outside the game's folders through a Wind
     CHECK(files->readText({Folder::Mods, "Linked/a.txt"}).value() == "outside");
     CHECK_FALSE(files->writeText({Folder::Mods, "Linked/a.txt"}, "new").hasValue());
     CHECK_FALSE(files->writeText({Folder::Mods, "Linked/New/a.txt"}, "new").hasValue());
+    CHECK_FALSE(files->remove({Folder::Mods, "Linked/a.txt"}).hasValue());
 
     CHECK(files->readText({Folder::Mods, "Linked/a.txt"}).value() == "outside");
     CHECK_FALSE(std::filesystem::exists(outside / "New"));
@@ -470,6 +472,7 @@ TEST_CASE("Writing never changes files outside the game's folders through a link
     CHECK(files->readText({Folder::Mods, "Linked/a.txt"}).value() == "outside");
     CHECK_FALSE(files->writeText({Folder::Mods, "Linked/a.txt"}, "new").hasValue());
     CHECK_FALSE(files->writeText({Folder::Mods, "Linked/New/a.txt"}, "new").hasValue());
+    CHECK_FALSE(files->remove({Folder::Mods, "Linked/a.txt"}).hasValue());
     CHECK_FALSE(std::filesystem::exists(outside / "New"));
 
     // The temporary file is a link here
@@ -498,5 +501,173 @@ TEST_CASE("The old file is unchanged when another program keeps it open")
 
     // It works again as soon as the other program is done
     CHECK(files->writeText({Folder::Saves, "quick.sav"}, "new").hasValue());
+}
+#endif
+
+TEST_CASE("Listing shows the files and folders directly inside")
+{
+    const TemporaryFolder temporary;
+    const FolderPaths paths = temporary.folders();
+    const auto files = openFiles(paths);
+    putFile(paths.mods + "Frost/Sk\xC3\xB6ll.txt", "12345");
+    putFile(paths.mods + "Frost/Peaks/deeper.txt", "a");
+
+    // Yesterday, so the date must really come from the disk
+    const std::filesystem::path file = toPath(paths.mods + "Frost/Sk\xC3\xB6ll.txt");
+    const auto yesterday = std::chrono::system_clock::now() - std::chrono::hours(24);
+    std::filesystem::last_write_time(
+        file, std::filesystem::last_write_time(file) - std::chrono::hours(24));
+
+    const auto mods = files->list({Folder::Mods, ""});
+    REQUIRE(mods.hasValue());
+    REQUIRE(mods.value().size() == 1);
+    CHECK(mods.value()[0].name == "Frost");
+    CHECK(mods.value()[0].isFolder);
+
+    const auto listed = files->list({Folder::Mods, "Frost"});
+    REQUIRE(listed.hasValue());
+    REQUIRE(listed.value().size() == 2);
+
+    const FileInfo& folder = listed.value()[0];
+    CHECK(folder.name == "Peaks");
+    CHECK(folder.isFolder);
+    CHECK(folder.size == 0);
+    CHECK(folder.modified == std::chrono::system_clock::time_point{});
+
+    const FileInfo& text = listed.value()[1];
+    CHECK(text.name == "Sk\xC3\xB6ll.txt");
+    CHECK_FALSE(text.isFolder);
+    CHECK(text.size == 5);
+    CHECK(text.modified > yesterday - std::chrono::minutes(1));
+    CHECK(text.modified < yesterday + std::chrono::minutes(1));
+}
+
+TEST_CASE("Listing has the same order on every system, and in the placeholder")
+{
+    const TemporaryFolder temporary;
+    const FolderPaths paths = temporary.folders();
+    const auto files = openFiles(paths);
+    const auto placeholder = createPlaceholderFileSystem();
+
+    for (const char* name : {"\xC3\xB6l.txt", "a.txt", "_c.txt", "B.txt", "a b.txt", "Z/a.txt"}) {
+        putFile(paths.mods + name, "a");
+        placeholder->addFile({Folder::Mods, name}, "a");
+    }
+
+    const auto namesIn = [](const FileSystem& system) {
+        std::vector<std::string> names;
+        const auto listed = system.list({Folder::Mods, ""});
+        REQUIRE(listed.hasValue());
+        for (const FileInfo& info : listed.value()) {
+            names.push_back(info.name);
+        }
+        return names;
+    };
+    const std::vector<std::string> expected{"B.txt", "Z", "_c.txt", "a b.txt", "a.txt", "\xC3\xB6l.txt"};
+    CHECK(namesIn(*files) == expected);
+    CHECK(namesIn(*placeholder) == expected);
+}
+
+TEST_CASE("Listing leaves out unfinished files and names that cannot be opened")
+{
+    const TemporaryFolder temporary;
+    const FolderPaths paths = temporary.folders();
+    const auto files = openFiles(paths);
+    putFile(paths.saves + "quick.sav", "save");
+    putFile(paths.saves + "quick.sav.tmp", "unfinished");
+    putFile(paths.saves + "OLD.TMP", "unfinished");
+    putFile(paths.saves + std::string(101, 'a'), "the name is too long");
+
+    const auto listed = files->list({Folder::Saves, ""});
+    REQUIRE(listed.hasValue());
+    REQUIRE(listed.value().size() == 1);
+    CHECK(listed.value()[0].name == "quick.sav");
+}
+
+TEST_CASE("Listing an empty folder gives nothing, and a missing one is an error")
+{
+    const TemporaryFolder temporary;
+    const FolderPaths paths = temporary.folders();
+    const auto files = openFiles(paths);
+    putFile(paths.mods + "a.txt", "a");
+
+    const auto empty = files->list({Folder::Saves, ""});
+    REQUIRE(empty.hasValue());
+    CHECK(empty.value().empty());
+
+    const auto errorFor = [&](const std::string& name) {
+        const auto listed = files->list({Folder::Mods, name});
+        REQUIRE_FALSE(listed.hasValue());
+        return listed.error().message;
+    };
+    CHECK(errorFor("missing").starts_with("Could not list mods/missing: "));
+    CHECK(errorFor("a.txt").starts_with("Could not list mods/a.txt: "));
+    CHECK(errorFor("..").starts_with("Not a valid file name: .."));
+}
+
+TEST_CASE("Deleting removes only that file, and is fine if it is already gone")
+{
+    const TemporaryFolder temporary;
+    const FolderPaths paths = temporary.folders();
+    const auto files = openFiles(paths);
+    putFile(paths.saves + "Sk\xC3\xB6ll.sav", "a");
+    putFile(paths.saves + "other.sav", "b");
+
+    const FilePath path{Folder::Saves, "Sk\xC3\xB6ll.sav"};
+    CHECK(files->remove(path).hasValue());
+    CHECK_FALSE(isOnDisk(paths.saves + path.name));
+    CHECK(isOnDisk(paths.saves + "other.sav"));
+
+    CHECK(files->remove(path).hasValue());
+    CHECK(files->remove({Folder::Saves, "missing/a.sav"}).hasValue());
+}
+
+TEST_CASE("Deleting is refused for folders and where the game may not write")
+{
+    const TemporaryFolder temporary;
+    const FolderPaths paths = temporary.folders();
+    const auto files = openFiles(paths);
+    putFile(paths.install + "a.txt", "install");
+    std::filesystem::create_directories(toPath(paths.mods + "Empty"));
+
+    const auto errorFor = [&](const FilePath& path) {
+        const auto removed = files->remove(path);
+        REQUIRE_FALSE(removed.hasValue());
+        return removed.error().message;
+    };
+    CHECK(errorFor({Folder::Install, "a.txt"})
+        == "The game cannot change its install folder: install/a.txt");
+    CHECK(errorFor({Folder::Mods, "Empty"}) == "mods/Empty is a folder, not a file");
+    CHECK(errorFor({Folder::Saves, ""}) == "saves/ is a folder, not a file");
+    CHECK(errorFor({Folder::Mods, "../a.txt"}).starts_with("Not a valid file name: ../a.txt"));
+
+    CHECK(isOnDisk(paths.install + "a.txt"));
+    CHECK(isOnDisk(paths.mods + "Empty"));
+    CHECK(isOnDisk(paths.saves));
+}
+
+#ifdef _WIN32
+TEST_CASE("Deleting a file that is read-only or in use is an error")
+{
+    const TemporaryFolder temporary;
+    const FolderPaths paths = temporary.folders();
+    const auto files = openFiles(paths);
+    putFile(paths.saves + "quick.sav", "save");
+    const std::filesystem::path save = toPath(paths.saves + "quick.sav");
+
+    std::filesystem::permissions(save, std::filesystem::perms::owner_read);
+    const auto readOnly = files->remove({Folder::Saves, "quick.sav"});
+    std::filesystem::permissions(save, std::filesystem::perms::all); // so it can be deleted
+
+    std::FILE* other = _wfsopen(save.c_str(), L"rb", _SH_DENYNO);
+    REQUIRE(other);
+    const auto inUse = files->remove({Folder::Saves, "quick.sav"});
+    std::fclose(other); // before the checks, so the folder can always be deleted
+
+    REQUIRE_FALSE(readOnly.hasValue());
+    CHECK(readOnly.error().message.starts_with("Could not delete saves/quick.sav: "));
+    REQUIRE_FALSE(inUse.hasValue());
+    CHECK(inUse.error().message.starts_with("Could not delete saves/quick.sav: "));
+    CHECK(contentsOf(paths.saves + "quick.sav") == "save");
 }
 #endif
