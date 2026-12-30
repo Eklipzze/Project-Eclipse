@@ -5,6 +5,8 @@
 #include <atomic>
 #include <chrono>
 #include <format>
+#include <functional>
+#include <stdexcept>
 #include <cstddef>
 #include <memory>
 #include <set>
@@ -23,6 +25,14 @@ namespace {
         void write(const LogMessage& message) override { messages.push_back(message); }
 
         std::vector<LogMessage> messages;
+    };
+
+    // Does something every time it gets a message
+    class CallsFunction : public LogOutput {
+    public:
+        void write(const LogMessage&) override { function(); }
+
+        std::function<void()> function;
     };
 
     // Counts how often it is turned into text
@@ -278,4 +288,62 @@ TEST_CASE("Logger keeps every message from several threads, and their order")
         ++expected;
     }
     CHECK(inOrder);
+}
+
+TEST_CASE("Logger drops what an output logs, and goes on")
+{
+    Logger log;
+    const auto logsItself = std::make_shared<CallsFunction>();
+    logsItself->function = [&log] { log.write(LogLevel::Error, LogChannel::Core, "dropped"); };
+    const auto stored = std::make_shared<StoredMessages>();
+    log.addOutput(logsItself);
+    log.addOutput(stored);
+
+    log.write(LogLevel::Info, LogChannel::Core, "one");
+    log.write(LogLevel::Info, LogChannel::Core, "two");
+
+    REQUIRE(stored->messages.size() == 2);
+    CHECK(stored->messages[0].text == "one");
+    CHECK(stored->messages[1].text == "two");
+}
+
+TEST_CASE("An output can remove itself and add another while it gets a message")
+{
+    Logger log;
+    int calls = 0;
+    const auto added = std::make_shared<StoredMessages>();
+    const auto kept = std::make_shared<StoredMessages>();
+    const auto changes = std::make_shared<CallsFunction>();
+    changes->function = [&] {
+        ++calls;
+        log.removeOutput(changes);
+        log.addOutput(added);
+    };
+    log.addOutput(changes);
+    log.addOutput(kept);
+
+    log.write(LogLevel::Info, LogChannel::Core, "one");
+    log.write(LogLevel::Info, LogChannel::Core, "two");
+
+    CHECK(calls == 1);
+    CHECK(kept->messages.size() == 2);
+    REQUIRE(added->messages.size() == 1);
+    CHECK(added->messages[0].text == "two");
+}
+
+TEST_CASE("Logger still works after an output throws")
+{
+    Logger log;
+    const auto throws = std::make_shared<CallsFunction>();
+    throws->function = [] { throw std::runtime_error("The disk is full"); };
+    const auto stored = std::make_shared<StoredMessages>();
+    log.addOutput(throws);
+    log.addOutput(stored);
+
+    CHECK_THROWS_AS(log.write(LogLevel::Info, LogChannel::Core, "one"), std::runtime_error);
+    log.removeOutput(throws);
+    log.write(LogLevel::Info, LogChannel::Core, "two");
+
+    REQUIRE(stored->messages.size() == 1);
+    CHECK(stored->messages[0].text == "two");
 }

@@ -5,6 +5,20 @@
 
 namespace eclipse::core {
 
+    namespace {
+        // Sets a value to true, and back to false at the end, also after an exception
+        class TrueUntilEnd {
+        public:
+            explicit TrueUntilEnd(bool& value) : m_value(value) { m_value = true; }
+            ~TrueUntilEnd() { m_value = false; }
+            TrueUntilEnd(const TrueUntilEnd&) = delete;
+            TrueUntilEnd& operator=(const TrueUntilEnd&) = delete;
+
+        private:
+            bool& m_value;
+        };
+    } // namespace
+
     std::string_view levelName(LogLevel level)
     {
         switch (level) {
@@ -83,8 +97,14 @@ namespace eclipse::core {
 
         // The time is taken after locking, so it fits the order of the messages
         const std::lock_guard lock(m_mutex);
+        if (m_writing) {
+            return; // an output logged something while it got a message
+        }
+        const TrueUntilEnd writing(m_writing);
+
         const LogMessage message{level, channel, std::chrono::system_clock::now(), std::move(text)};
-        for (const auto& output : m_outputs) {
+        const auto outputs = m_outputs; // a copy, because an output may add or remove one
+        for (const auto& output : outputs) {
             output->write(message);
         }
     }

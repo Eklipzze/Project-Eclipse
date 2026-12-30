@@ -34,8 +34,9 @@ namespace eclipse::core {
     };
 
     // Somewhere messages go, such as a file or the in-game console.
-    // write() must not log anything itself, because the Logger would wait for itself forever.
-    // A Logger never calls it from two threads at the same time
+    // A Logger never calls write() from two threads at the same time. If write() logs
+    // something itself, that message is dropped, because it could go on forever
+
     class LogOutput {
     public:
         virtual ~LogOutput() = default;
@@ -59,7 +60,8 @@ namespace eclipse::core {
         Logger& operator=(const Logger&) = delete;
 
         // An output that is already there is not added again. After removeOutput(), the output
-        // gets no more messages
+        // gets no more messages. If an output calls these in write(), they count from the next
+        // message on
         void addOutput(std::shared_ptr<LogOutput> output);
         void removeOutput(const std::shared_ptr<LogOutput>& output);
 
@@ -86,7 +88,10 @@ namespace eclipse::core {
         // Atomic, because isEnabled() runs for every message and should not wait for the mutex
         std::array<std::atomic<LogLevel>, kLogChannelCount> m_levels;
 
-        std::mutex m_mutex; // protects m_outputs, and keeps the messages in order
+        // Protects the members below, and keeps the messages in order. Recursive, so an output
+        // that calls the Logger does not wait for itself forever
+        std::recursive_mutex m_mutex;
+        bool m_writing = false; // true while the outputs get a message
         std::vector<std::shared_ptr<LogOutput>> m_outputs;
     };
 
