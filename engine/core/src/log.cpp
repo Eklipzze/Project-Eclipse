@@ -1,8 +1,23 @@
 #include <eclipse/core/log.h>
 
+#include <algorithm>
 #include <utility>
 
 namespace eclipse::core {
+
+    namespace {
+        // Sets a value to true, and back to false at the end, also after an exception
+        class TrueUntilEnd {
+        public:
+            explicit TrueUntilEnd(bool& value) : m_value(value) { m_value = true; }
+            ~TrueUntilEnd() { m_value = false; }
+            TrueUntilEnd(const TrueUntilEnd&) = delete;
+            TrueUntilEnd& operator=(const TrueUntilEnd&) = delete;
+
+        private:
+            bool& m_value;
+        };
+    } // namespace
 
     std::string_view levelName(LogLevel level)
     {
@@ -41,27 +56,37 @@ namespace eclipse::core {
 
     void Logger::addOutput(std::shared_ptr<LogOutput> output)
     {
-        m_outputs.push_back(std::move(output));
+        if (!output) {
+            return;
+        }
+
+        const std::lock_guard lock(m_mutex);
+        if(std::ranges::find(m_outputs, output) == m_outputs.end()) {
+            m_outputs.push_back(std::move(output));
+        }
     }
 
     void Logger::removeOutput(const std::shared_ptr<LogOutput>& output)
     {
+        const std::lock_guard lock(m_mutex);
         std::erase(m_outputs, output);
     }
 
     void Logger::setLevel(LogLevel level)
     {
-        m_levels.fill(level);
+        for (auto& channelLevel : m_levels) {
+            channelLevel.store(level, std::memory_order_relaxed);
+        }
     }
 
     void Logger::setLevel(LogChannel channel, LogLevel level)
     {
-        m_levels[static_cast<std::size_t>(channel)] = level;
+        m_levels[static_cast<std::size_t>(channel)].store(level, std::memory_order_relaxed);
     }
 
     bool Logger::isEnabled(LogLevel level, LogChannel channel) const
     {
-        return level >= m_levels[static_cast<std::size_t>(channel)];
+        return level >= m_levels[static_cast<std::size_t>(channel)].load(std::memory_order_relaxed);
     }
 
     void Logger::write(LogLevel level, LogChannel channel, std::string text)
@@ -70,8 +95,16 @@ namespace eclipse::core {
             return;
         }
 
+        // The time is taken after locking, so it fits the order of the messages
+        const std::lock_guard lock(m_mutex);
+        if (m_writing) {
+            return; // an output logged something while it got a message
+        }
+        const TrueUntilEnd writing(m_writing);
+
         const LogMessage message{level, channel, std::chrono::system_clock::now(), std::move(text)};
-        for (const auto& output : m_outputs) {
+        const auto outputs = m_outputs; // a copy, because an output may add or remove one
+        for (const auto& output : outputs) {
             output->write(message);
         }
     }
