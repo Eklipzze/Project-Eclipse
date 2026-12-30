@@ -127,3 +127,8 @@ The full layout is described in section 13.1 of the Design Document. Empty folde
 
 5. Wait for CI. Every PR is built on Windows (MSVC) and Linux (GCC and Clang), and all three
    builds must pass before merging. If one fails, open its log from the PR's **Checks** tab.
+
+## License
+
+Copyright (c) 2026 Blaine Pavlock and the Project Eclipse contributors.
+All rights reserved. See [LICENSE](LICENSE). This is not open-source software.
