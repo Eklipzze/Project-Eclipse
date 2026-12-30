@@ -20,7 +20,7 @@ add_executable(eclipse_unit_tests
     platform/settings_file_test.cpp
 )
 
-target_link_libraries(eclipse_unit_tests PRIVATE eclipse_platform SDL3::SDL3 doctest::doctest)
+target_link_libraries(eclipse_unit_tests PRIVATE eclipse_core SDL3::SDL3 doctest::doctest)
 # For tests of private headers.
 target_include_directories(eclipse_unit_tests PRIVATE ${PROJECT_SOURCE_DIR}/engine/platform/src)
 eclipse_set_warnings(eclipse_unit_tests)

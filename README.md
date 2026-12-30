@@ -87,6 +87,7 @@ CMake remembers this setting. Use `ON` to turn the tests back on.
 | `engine/` | Engine layers: `platform`, `core`, `resources`, `world` |
 | `game/` | `gameplay` systems, `presentation`, and `main.cpp` |
 | `tools/` | `editor`, `pipeline` and `navbake` |
+| `art-source/` | Editable art and audio files, which never ship with the game |
 | `content/Eclipse/` | Base game content pack |
 | `tests/` | `unit`, `integration` and `benchmarks` |
 | `docs/` | User specification, design document, lore and modding docs |
