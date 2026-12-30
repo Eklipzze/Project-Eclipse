@@ -300,6 +300,8 @@ TEST_CASE("Writing never changes files outside the game's folders through a Wind
     REQUIRE(_wsystem(command.c_str()) == 0);
 
     CHECK(files->readText({Folder::Mods, "Linked/a.txt"}).value() == "outside");
+    CHECK_FALSE(files->createFile({Folder::Mods, "Linked/a.txt"}).hasValue());
+    CHECK_FALSE(files->createFile({Folder::Mods, "Linked/New/a.txt"}).hasValue());
     CHECK_FALSE(files->writeText({Folder::Mods, "Linked/a.txt"}, "new").hasValue());
     CHECK_FALSE(files->writeText({Folder::Mods, "Linked/New/a.txt"}, "new").hasValue());
     CHECK_FALSE(files->remove({Folder::Mods, "Linked/a.txt"}).hasValue());
@@ -470,6 +472,8 @@ TEST_CASE("Writing never changes files outside the game's folders through a link
     std::filesystem::create_symlink(outside / "a.txt", toPath(paths.mods + "b.txt.tmp"));
 
     CHECK(files->readText({Folder::Mods, "Linked/a.txt"}).value() == "outside");
+    CHECK_FALSE(files->createFile({Folder::Mods, "Linked/a.txt"}).hasValue());
+    CHECK_FALSE(files->createFile({Folder::Mods, "Linked/New/a.txt"}).hasValue());
     CHECK_FALSE(files->writeText({Folder::Mods, "Linked/a.txt"}, "new").hasValue());
     CHECK_FALSE(files->writeText({Folder::Mods, "Linked/New/a.txt"}, "new").hasValue());
     CHECK_FALSE(files->remove({Folder::Mods, "Linked/a.txt"}).hasValue());
@@ -669,5 +673,105 @@ TEST_CASE("Deleting a file that is read-only or in use is an error")
     REQUIRE_FALSE(inUse.hasValue());
     CHECK(inUse.error().message.starts_with("Could not delete saves/quick.sav: "));
     CHECK(contentsOf(paths.saves + "quick.sav") == "save");
+}
+#endif
+
+TEST_CASE("A growing file has every text in order, and can be read while it is open")
+{
+    const TemporaryFolder temporary;
+    const FolderPaths paths = temporary.folders();
+    const auto files = openFiles(paths);
+
+    const auto writer = files->createFile({Folder::Logs, "game.log"});
+    REQUIRE(writer.hasValue());
+    CHECK(contentsOf(paths.logs + "game.log").empty());
+
+    REQUIRE(writer.value()->write("one\n").hasValue());
+    CHECK(contentsOf(paths.logs + "game.log") == "one\n");
+    REQUIRE(writer.value()->write("").hasValue());
+    REQUIRE(writer.value()->write("two\r\n").hasValue());
+    CHECK(contentsOf(paths.logs + "game.log") == "one\ntwo\r\n");
+}
+
+TEST_CASE("A growing file replaces the old one, and creates the folders before it")
+{
+    const TemporaryFolder temporary;
+    const FolderPaths paths = temporary.folders();
+    const auto files = openFiles(paths);
+    const std::string name = "Sk\xC3\xB6ll/\xE9\xBE\x8D.log"; // an o with dots, and a dragon
+
+    for (const std::string text : {"a long old log", "new"}) {
+        const auto writer = files->createFile({Folder::Logs, name});
+        REQUIRE(writer.hasValue());
+        REQUIRE(writer.value()->write(text).hasValue());
+        CHECK(contentsOf(paths.logs + name) == text);
+    }
+}
+
+TEST_CASE("A growing file is refused where the game may not write")
+{
+    const TemporaryFolder temporary;
+    const FolderPaths paths = temporary.folders();
+    const auto files = openFiles(paths);
+    putFile(paths.install + "a.txt", "install");
+    putFile(paths.mods + "Frost/a.txt", "a");
+
+    const auto errorFor = [&](const FilePath& path) {
+        const auto created = files->createFile(path);
+        REQUIRE_FALSE(created.hasValue());
+        return created.error().message;
+    };
+    CHECK(errorFor({Folder::Install, "a.txt"})
+        == "The game cannot change its install folder: install/a.txt");
+    CHECK(errorFor({Folder::Logs, ""}) == "logs/ is a folder, not a file");
+    CHECK(errorFor({Folder::Mods, "Frost"}) == "mods/Frost is a folder, not a file");
+    CHECK(errorFor({Folder::Mods, "Frost/a.txt/b.txt"}).starts_with(
+        "Could not change mods/Frost/a.txt/b.txt: "));
+    CHECK(errorFor({Folder::Mods, "../a.txt"}).starts_with("Not a valid file name: ../a.txt"));
+
+    CHECK(contentsOf(paths.install + "a.txt") == "install");
+    CHECK(contentsOf(paths.mods + "Frost/a.txt") == "a");
+}
+
+TEST_CASE("A growing file replaces a link instead of writing through it")
+{
+    const TemporaryFolder temporary;
+    const FolderPaths paths = temporary.folders();
+    const auto files = openFiles(paths);
+    putFile(paths.saves + "quick.sav", "save");
+
+    // Two names for one file. Unlike other links, every Windows user may create these
+    std::filesystem::create_hard_link(toPath(paths.saves + "quick.sav"),
+                                      toPath(paths.logs + "game.log"));
+
+    const auto writer = files->createFile({Folder::Logs, "game.log"});
+    REQUIRE(writer.hasValue());
+    REQUIRE(writer.value()->write("log").hasValue());
+    CHECK(contentsOf(paths.logs + "game.log") == "log");
+    CHECK(contentsOf(paths.saves + "quick.sav") == "save");
+}
+
+#ifdef _WIN32
+TEST_CASE("A growing file that cannot be written is an error, and stays one")
+{
+    const TemporaryFolder temporary;
+    const FolderPaths paths = temporary.folders();
+    const auto files = openFiles(paths);
+    auto created = files->createFile({Folder::Logs, "game.log"});
+    REQUIRE(created.hasValue());
+    std::unique_ptr<FileWriter> writer = std::move(created.value());
+
+    // Acts like another program that has locked the start of the file
+    std::FILE* other = _wfsopen(toPath(paths.logs + "game.log").c_str(), L"rb", _SH_DENYNO);
+    REQUIRE(other);
+    REQUIRE(_locking(_fileno(other), _LK_NBLCK, 100) == 0);
+    const auto locked = writer->write("one");
+    std::fclose(other); // before the checks, so the folder can always be deleted
+
+    const auto later = writer->write("two");
+    writer.reset();
+    REQUIRE_FALSE(locked.hasValue());
+    CHECK(locked.error().message == "Could not write logs/game.log");
+    CHECK_FALSE(later.hasValue());
 }
 #endif

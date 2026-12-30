@@ -68,17 +68,20 @@ namespace eclipse::platform {
 
             Result<void> writeFile(const FilePath& path, std::span<const std::byte> data) override
             {
-                if (const Result<void> allowed = checkCanChange(path); !allowed.hasValue()) {
+                if (const Result<void> allowed = checkCanWrite(path); !allowed.hasValue()) {
                     return allowed;
-                }
-                if (isInsideFile(path)) {
-                    return Error{"Could not write " + describe(path) + ": it is inside a file"};
-                }
-                if (m_writesFail) {
-                    return Error{"Could not write " + describe(path) + ": the disk is full"};
                 }
                 store(path, data);
                 return {};
+            }
+
+            Result<std::unique_ptr<FileWriter>> createFile(const FilePath& path) override
+            {
+                if (const Result<void> allowed = checkCanWrite(path); !allowed.hasValue()) {
+                    return allowed.error();
+                }
+                store(path, {});
+                return std::unique_ptr<FileWriter>(std::make_unique<Writer>(*this, path));
             }
 
             Result<void> remove(const FilePath& path) override
@@ -108,6 +111,28 @@ namespace eclipse::platform {
             struct File {
                 std::vector<std::byte> data;
                 std::chrono::system_clock::time_point modified;
+            };
+
+            // Adds to a file of the file system it came from
+            class Writer final : public FileWriter {
+            public:
+                Writer(PlaceholderFileSystemImpl& files, FilePath path)
+                    : m_files(files), m_path(std::move(path)) {}
+
+                Result<void> write(std::string_view text) override
+                {
+                    // A real file also stays broken after an error
+                    m_failed = m_failed || !m_files.append(m_path, text);
+                    if (m_failed) {
+                        return Error{"Could not write " + describe(m_path)};
+                    }
+                    return {};
+                }
+
+            private:
+                PlaceholderFileSystemImpl& m_files;
+                FilePath m_path;
+                bool m_failed = false;
             };
 
             // What the name of every file inside this folder starts with
@@ -158,6 +183,34 @@ namespace eclipse::platform {
                     return Error{describe(path) + " is a folder, not a file"};
                 }
                 return {};
+            }
+
+            // Like checkCanChange(), and also fails where a new file cannot be
+            Result<void> checkCanWrite(const FilePath& path) const
+            {
+                if (const Result<void> allowed = checkCanChange(path); !allowed.hasValue()) {
+                    return allowed;
+                }
+                if (isInsideFile(path)) {
+                    return Error{"Could not write " + describe(path) + ": it is inside a file"};
+                }
+                if (m_writesFail) {
+                    return Error{"Could not write " + describe(path) + ": the disk is full"};
+                }
+                return {};
+            }
+
+            // Fails if the disk is full, or if the file was deleted
+            bool append(const FilePath& path, std::string_view text)
+            {
+                const auto found = m_files.find({path.folder, path.name});
+                if (m_writesFail || found == m_files.end()) {
+                    return false;
+                }
+                const auto bytes = std::as_bytes(std::span(text));
+                found->second.data.insert(found->second.data.end(), bytes.begin(), bytes.end());
+                found->second.modified = std::chrono::system_clock::now();
+                return true;
             }
 
             void store(const FilePath& path, std::span<const std::byte> data)

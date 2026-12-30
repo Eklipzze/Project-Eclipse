@@ -11,6 +11,8 @@
 #include <algorithm>
 #include <utility>
 #include <filesystem>
+#include <fstream>
+#include <ios>
 #include <system_error>
 
 namespace eclipse::platform {
@@ -66,13 +68,19 @@ namespace eclipse::platform {
             return true;
         }
 
+        // For the standard library. A plain std::string would break names with letters
+        // outside English on Windows
+        std::filesystem::path toStdPath(const std::string& path)
+        {
+            return std::u8string(path.begin(), path.end());
+        }
+
         // What is at this path. A link counts as a link, not as what it leads to
         // SDL cannot tell them apart
         std::filesystem::file_type typeOnDisk(const std::string& path)
         {
             std::error_code ignored;    // the type is then "none"
-            return std::filesystem::symlink_status(
-                std::u8string(path.begin(), path.end()), ignored).type();
+            return std::filesystem::symlink_status(toStdPath(path), ignored).type();
         }
 
         // SDL calls this for everything in a folder. It is a C function,
@@ -82,6 +90,30 @@ namespace eclipse::platform {
             static_cast<std::vector<std::string>*>(names)->emplace_back(name);
             return SDL_ENUM_CONTINUE;
         }
+
+        // Uses the standard library, because SDL waits for the disk after every line, and keeps
+        // other programs from reading the file on Windows
+        class StreamFileWriter final : public FileWriter {
+        public:
+            // The description is only for error messages
+            StreamFileWriter(std::ofstream file, std::string description)
+                : m_file(std::move(file)), m_description(std::move(description)) {}
+
+            Result<void> write(std::string_view text) override
+            {
+                // flush() gives the text to the system, which keeps it if the game crashes.
+                // A stream that failed once stays failed
+                m_file.write(text.data(), static_cast<std::streamsize>(text.size())).flush();
+                if (!m_file) {
+                    return Error{"Could not write " + m_description};
+                }
+                return {};
+            }
+
+        private:
+            std::ofstream m_file;
+            std::string m_description;
+        };
 
         class SdlFileSystem final : public FileSystem {
         public:
@@ -139,9 +171,8 @@ namespace eclipse::platform {
                 }
                 const std::string& target = realPath.value();
 
-                const std::string folder = target.substr(0, target.rfind(kSeparator));
-                if (!SDL_CreateDirectory(folder.c_str())) {
-                    return sdlError("Could not create the folder for " + describe(path));
+                if (const Result<void> created = createFolderFor(path, target); !created.hasValue()) {
+                    return created;
                 }
 
                 // A crash can leave an old one behind. Delete it instead of writing over it,
@@ -158,6 +189,33 @@ namespace eclipse::platform {
                     return error;
                 }
                 return {};
+            }
+
+            Result<std::unique_ptr<FileWriter>> createFile(const FilePath& path) override
+            {
+                const Result<std::string> realPath = pathToChange(path);
+                if (!realPath.hasValue()) {
+                    return realPath.error();
+                }
+                const std::string& target = realPath.value();
+
+                if (const Result<void> created = createFolderFor(path, target); !created.hasValue()) {
+                    return created.error();
+                }
+
+                // Delete the old file instead of writing over it, because it could be a link
+                // to a file somewhere else
+                if (!SDL_RemovePath(target.c_str())) {
+                    return sdlError("Could not delete the old " + describe(path));
+                }
+
+                // Binary keeps Windows from changing the line endings
+                std::ofstream file(toStdPath(target), std::ios::binary);
+                if (!file) {
+                    return Error{"Could not create " + describe(path)};
+                }
+                return std::unique_ptr<FileWriter>(
+                    std::make_unique<StreamFileWriter>(std::move(file), describe(path)));
             }
 
             Result<std::vector<FileInfo>> list(const FilePath& path) const override
@@ -233,6 +291,16 @@ namespace eclipse::platform {
             }
 
         private:
+
+            // Creates the folders before a file. The path must come from pathToChange()
+            static Result<void> createFolderFor(const FilePath& path, const std::string& realPath)
+            {
+                const std::string folder = realPath.substr(0, realPath.rfind(kSeparator));
+                if (!SDL_CreateDirectory(folder.c_str())) {
+                    return sdlError("Could not create the folder for " + describe(path));
+                }
+                return {};
+            }
 
             // The real path of a file the game wants to write or delete, or why it may not
             Result<std::string> pathToChange(const FilePath& path) const
