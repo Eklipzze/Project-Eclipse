@@ -1,4 +1,86 @@
+#include <eclipse/core/log.h>
+
+#include <utility>
 
 namespace eclipse::core {
 
+    std::string_view levelName(LogLevel level)
+    {
+        switch (level) {
+        case LogLevel::Debug:   return "Debug";
+        case LogLevel::Info:    return "Info";
+        case LogLevel::Warning: return "Warning";
+        case LogLevel::Error:   return "Error";
+        }
+        return "Unknown";
+    }
+
+    std::string_view channelName(LogChannel channel)
+    {
+        switch (channel) {
+        case LogChannel::Platform:     return "Platform";
+        case LogChannel::Core:         return "Core";
+        case LogChannel::Resources:    return "Resources";
+        case LogChannel::World:        return "World";
+        case LogChannel::Gameplay:     return "Gameplay";
+        case LogChannel::Presentation: return "Presentation";
+        case LogChannel::Mods:         return "Mods";
+        case LogChannel::Tools:        return "Tools";
+        }
+        return "Unknown";
+    }
+
+    Logger::Logger()
+    {
+#ifdef NDEBUG
+        setLevel(LogLevel::Info);
+#else
+        setLevel(LogLevel::Debug);
+#endif
+    }
+
+    void Logger::addOutput(std::shared_ptr<LogOutput> output)
+    {
+        m_outputs.push_back(std::move(output));
+    }
+
+    void Logger::removeOutput(const std::shared_ptr<LogOutput>& output)
+    {
+        std::erase(m_outputs, output);
+    }
+
+    void Logger::setLevel(LogLevel level)
+    {
+        m_levels.fill(level);
+    }
+
+    void Logger::setLevel(LogChannel channel, LogLevel level)
+    {
+        m_levels[static_cast<std::size_t>(channel)] = level;
+    }
+
+    bool Logger::isEnabled(LogLevel level, LogChannel channel) const
+    {
+        return level >= m_levels[static_cast<std::size_t>(channel)];
+    }
+
+    void Logger::write(LogLevel level, LogChannel channel, std::string text)
+    {
+        if (!isEnabled(level, channel)) {
+            return;
+        }
+
+        const LogMessage message{level, channel, std::chrono::system_clock::now(), std::move(text)};
+        for (const auto& output : m_outputs) {
+            output->write(message);
+        }
+    }
+
+    Logger& logger()
+    {
+        // Never destroyed, so code that runs during shutdown can still log
+        // This is why it uses new without delete
+        static Logger* instance = new Logger();
+        return *instance;
+    }
 } // namespace eclipse::core
