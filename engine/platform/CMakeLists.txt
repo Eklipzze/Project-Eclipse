@@ -1,3 +1,6 @@
+# Copyright (c) 2026 Blaine Pavlock and the Project Eclipse contributors.
+# All rights reserved. See the LICENSE file in the main folder of the project.
+
 # Platform (Layer 0): hides the differences between Windows and Linux.
 add_library(eclipse_platform STATIC
     src/os_info.cpp

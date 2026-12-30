@@ -1,3 +1,6 @@
+# Copyright (c) 2026 Blaine Pavlock and the Project Eclipse contributors.
+# All rights reserved. See the LICENSE file in the main folder of the project.
+
 # Unit tests: fast checks of single parts, with no window needed.
 find_package(doctest CONFIG REQUIRED)
 

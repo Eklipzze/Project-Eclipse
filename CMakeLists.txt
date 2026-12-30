@@ -1,3 +1,6 @@
+# Copyright (c) 2026 Blaine Pavlock and the Project Eclipse contributors.
+# All rights reserved. See the LICENSE file in the main folder of the project.
+
 cmake_minimum_required(VERSION 3.28)
 
 # --- Options ----------------------------------------------------------------

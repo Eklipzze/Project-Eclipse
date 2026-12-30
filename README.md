@@ -128,6 +128,20 @@ The full layout is described in section 13.1 of the Design Document. Empty folde
 5. Wait for CI. Every PR is built on Windows (MSVC) and Linux (GCC and Clang), and all three
    builds must pass before merging. If one fails, open its log from the PR's **Checks** tab.
 
+### Copyright notice
+
+Start every new C++ file with this notice, above `#pragma once`:
+
+```cpp
+// Copyright (c) 2026 Blaine Pavlock and the Project Eclipse contributors.
+// All rights reserved. See the LICENSE file in the main folder of the project.
+```
+
+In `CMakeLists.txt`, Lua and other files, use the same text with that language's comment
+marks. The year is when the file was made, and does not change later. Do not add the notice
+to other people's code, such as `external/`, or to `cmake/triplets/`, because a change there
+makes every library rebuild.
+
 ## License
 
 Copyright (c) 2026 Blaine Pavlock and the Project Eclipse contributors.
