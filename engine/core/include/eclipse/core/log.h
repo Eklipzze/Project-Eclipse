@@ -1,10 +1,12 @@
 #pragma once
 
 #include <array>
+#include <atomic>
 #include <chrono>
 #include <cstddef>
 #include <format>
 #include <memory>
+#include <mutex>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -31,8 +33,9 @@ namespace eclipse::core {
         std::string text;  // can have several lines
     };
 
-    // Somewhere messages go, such as a file or the in game console.
-    // write() must not log anything itself, because that would never end
+    // Somewhere messages go, such as a file or the in-game console.
+    // write() must not log anything itself, because the Logger would wait for itself forever.
+    // A Logger never calls it from two threads at the same time
     class LogOutput {
     public:
         virtual ~LogOutput() = default;
@@ -43,7 +46,7 @@ namespace eclipse::core {
     * Gives every message to all outputs, and leaves out the ones that are not
     * serious enough. The rest of the game uses logInfo() and the functions next to it.
     *
-    * Only for one thread until #58 is done.
+    * Every function can be called from any thread.
     *
     * Implements: NF-09, TF-08
     */
@@ -55,6 +58,8 @@ namespace eclipse::core {
         Logger(const Logger&) = delete;
         Logger& operator=(const Logger&) = delete;
 
+        // An output that is already there is not added again. After removeOutput(), the output
+        // gets no more messages
         void addOutput(std::shared_ptr<LogOutput> output);
         void removeOutput(const std::shared_ptr<LogOutput>& output);
 
@@ -77,7 +82,11 @@ namespace eclipse::core {
         }
 
     private:
-        std::array<LogLevel, kLogChannelCount> m_levels;
+
+        // Atomic, because isEnabled() runs for every message and should not wait for the mutex
+        std::array<std::atomic<LogLevel>, kLogChannelCount> m_levels;
+
+        std::mutex m_mutex; // protects m_outputs, and keeps the messages in order
         std::vector<std::shared_ptr<LogOutput>> m_outputs;
     };
 

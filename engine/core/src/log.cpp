@@ -1,5 +1,6 @@
 #include <eclipse/core/log.h>
 
+#include <algorithm>
 #include <utility>
 
 namespace eclipse::core {
@@ -41,27 +42,37 @@ namespace eclipse::core {
 
     void Logger::addOutput(std::shared_ptr<LogOutput> output)
     {
-        m_outputs.push_back(std::move(output));
+        if (!output) {
+            return;
+        }
+
+        const std::lock_guard lock(m_mutex);
+        if(std::ranges::find(m_outputs, output) == m_outputs.end()) {
+            m_outputs.push_back(std::move(output));
+        }
     }
 
     void Logger::removeOutput(const std::shared_ptr<LogOutput>& output)
     {
+        const std::lock_guard lock(m_mutex);
         std::erase(m_outputs, output);
     }
 
     void Logger::setLevel(LogLevel level)
     {
-        m_levels.fill(level);
+        for (auto& channelLevel : m_levels) {
+            channelLevel.store(level, std::memory_order_relaxed);
+        }
     }
 
     void Logger::setLevel(LogChannel channel, LogLevel level)
     {
-        m_levels[static_cast<std::size_t>(channel)] = level;
+        m_levels[static_cast<std::size_t>(channel)].store(level, std::memory_order_relaxed);
     }
 
     bool Logger::isEnabled(LogLevel level, LogChannel channel) const
     {
-        return level >= m_levels[static_cast<std::size_t>(channel)];
+        return level >= m_levels[static_cast<std::size_t>(channel)].load(std::memory_order_relaxed);
     }
 
     void Logger::write(LogLevel level, LogChannel channel, std::string text)
@@ -70,6 +81,8 @@ namespace eclipse::core {
             return;
         }
 
+        // The time is taken after locking, so it fits the order of the messages
+        const std::lock_guard lock(m_mutex);
         const LogMessage message{level, channel, std::chrono::system_clock::now(), std::move(text)};
         for (const auto& output : m_outputs) {
             output->write(message);
