@@ -6,7 +6,7 @@
 
 All platforms:
 
-- Git and [Git LFS](https://git-lfs.com) (run `git lfs install` once per machine)
+- Git and [Git LFS](https://git-lfs.com) (run `git lfs install` inside the project folder after cloning)
 - CMake 3.28+
 - A GPU and driver supporting OpenGL 4.6
 

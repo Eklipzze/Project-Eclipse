@@ -8,3 +8,11 @@ CMakeUserPresets.json
 .vs/
 .vscode/
 .idea/
+
+# Backups made by art and audio programs
+*.blend[0-9]*
+*.kra~
+*.aup3-shm
+*.aup3-wal
+*.reapeaks
+*.rpp-bak
