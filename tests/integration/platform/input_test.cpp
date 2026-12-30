@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Blaine Pavlock and the Project Eclipse contributors.
+// All rights reserved. See the LICENSE file in the main folder of the project.
+
 #include "window_helpers.h"
 
 #include <eclipse/platform/input.h>

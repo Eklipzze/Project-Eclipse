@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Blaine Pavlock and the Project Eclipse contributors.
+// All rights reserved. See the LICENSE file in the main folder of the project.
+
 #pragma once
 
 #include "sdl_file_system.h"
