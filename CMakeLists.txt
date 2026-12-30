@@ -54,10 +54,11 @@ endfunction()
 
 # --- Engine -----------------------------------------------------------------
 add_subdirectory(engine/platform)
+add_subdirectory(engine/core)
 
 # --- Game -------------------------------------------------------------------
 add_executable(ProjectEclipse game/main.cpp)
-target_link_libraries(ProjectEclipse PRIVATE eclipse_platform glad)
+target_link_libraries(ProjectEclipse PRIVATE eclipse_core glad)
 eclipse_set_warnings(ProjectEclipse)
 set_property(DIRECTORY PROPERTY VS_STARTUP_PROJECT ProjectEclipse)
 
