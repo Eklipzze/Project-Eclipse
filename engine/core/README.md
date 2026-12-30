@@ -5,8 +5,11 @@ entity component system. They are written once here and reused everywhere.
 
 ## Interface
 
-Public headers are in `include/eclipse/core/`. There are none yet; Logging adds
-the first one.
+Public headers are in `include/eclipse/core/`.
+
+| Header | What it does |
+| --- | --- |
+| `log.h` | Log messages with a level and a channel, and where they go |
 
 ## Rules
 

@@ -1,0 +1,114 @@
+#pragma once
+
+#include <array>
+#include <chrono>
+#include <cstddef>
+#include <format>
+#include <memory>
+#include <string>
+#include <string_view>
+#include <utility>
+#include <vector>
+
+namespace eclipse::core {
+
+    // From least to most serious
+    enum class LogLevel { Debug, Info, Warning, Error };
+
+    // The part of the engine a message is about.
+    // When adding one, also change kLogChannelCount and channelName()
+    enum class LogChannel { Platform, Core, Resources, World, Gameplay, Presentation, Mods, Tools };
+    inline constexpr std::size_t kLogChannelCount = 8;
+
+    // The names used in the log, such as "Warning" and "Mods"
+    std::string_view levelName(LogLevel level);
+    std::string_view channelName(LogChannel channel);
+
+    struct LogMessage {
+        LogLevel level;
+        LogChannel channel;
+        std::chrono::system_clock::time_point time;
+        std::string text;  // can have several lines
+    };
+
+    // Somewhere messages go, such as a file or the in game console.
+    // write() must not log anything itself, because that would never end
+    class LogOutput {
+    public:
+        virtual ~LogOutput() = default;
+        virtual void write(const LogMessage& message) = 0;
+    };
+
+    /*
+    * Gives every message to all outputs, and leaves out the ones that are not
+    * serious enough. The rest of the game uses logInfo() and the functions next to it.
+    *
+    * Only for one thread until #58 is done.
+    *
+    * Implements: NF-09, TF-08
+    */
+    class Logger {
+    public:
+        // Starts without outputs. Development builds log everything, release builds
+        // leave out Debug
+        Logger();
+        Logger(const Logger&) = delete;
+        Logger& operator=(const Logger&) = delete;
+
+        void addOutput(std::shared_ptr<LogOutput> output);
+        void removeOutput(const std::shared_ptr<LogOutput>& output);
+
+        // Leaves out messages below this level, in every channel or in one
+        void setLevel(LogLevel level);
+        void setLevel(LogChannel channel, LogLevel level);
+        bool isEnabled(LogLevel level, LogChannel channel) const;
+
+        // For text that is already finished
+        void write(LogLevel level, LogChannel channel, std::string text);
+
+        // Puts the values into the text, but only if the message is not left out
+        template <typename... Args>
+        void log(LogLevel level, LogChannel channel, 
+            std::format_string<Args...> text, Args&&... args)
+        {
+            if(isEnabled(level, channel)) {
+                write(level, channel, std::format(text, std::forward<Args>(args)...));
+            }
+        }
+
+    private:
+        std::array<LogLevel, kLogChannelCount> m_levels;
+        std::vector<std::shared_ptr<LogOutput>> m_outputs;
+    };
+
+    // The one the whole game uses. Tests can create their own
+    Logger& logger();
+
+    // logWarning(LogChannel::Mods, "{} has no version", name);
+    //
+    // A missing value does not compile. Never use text from a file or a mod as the
+    // first text, because { has a meaning there. Write logInfo(channel, "{}", text)
+    template <typename... Args>
+    void logDebug(LogChannel channel, std::format_string<Args...> text, Args&&... args)
+    {
+        logger().log(LogLevel::Debug, channel, text, std::forward<Args>(args)...);
+    }
+
+    template <typename... Args>
+    void logInfo(LogChannel channel, std::format_string<Args...> text, Args&&... args)
+    {
+        logger().log(LogLevel::Info, channel, text, std::forward<Args>(args)...);
+    }
+
+    template <typename... Args>
+    void logWarning(LogChannel channel, std::format_string<Args...> text, Args&&... args)
+    {
+        logger().log(LogLevel::Warning, channel, text, std::forward<Args>(args)...);
+    }
+
+    template <typename... Args>
+    void logError(LogChannel channel, std::format_string<Args...> text, Args&&... args)
+    {
+        logger().log(LogLevel::Error, channel, text, std::forward<Args>(args)...);
+    }
+} // namespace eclipse::core
