@@ -78,7 +78,9 @@ namespace eclipse::core {
 
     Logger& logger()
     {
-        static Logger instance;
-        return instance;
+        // Never destroyed, so code that runs during shutdown can still log
+        // This is why it uses new without delete
+        static Logger* instance = new Logger();
+        return *instance;
     }
 } // namespace eclipse::core
