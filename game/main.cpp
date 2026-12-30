@@ -1,6 +1,8 @@
 #include <eclipse/platform/input.h>
 #include <eclipse/platform/os_info.h>
 #include <eclipse/platform/window.h>
+#include <eclipse/platform/file_system.h>
+#include <eclipse/platform/settings_file.h>
 
 #include <glad/gl.h>
 
@@ -8,6 +10,7 @@
 #include <cstdlib>
 #include <memory>
 #include <utility>
+#include <string>
 
 namespace {
 
@@ -41,8 +44,19 @@ int main()
     }
     const std::unique_ptr<platform::Input> input = std::move(createdInput.value());
 
+    // The game also works without its settings, so nothing here stops it
+    auto createdFiles = platform::createFileSystem();
+    if (createdFiles.hasValue()) {
+        for (const std::string& problem :
+             platform::loadBindings(*createdFiles.value(), input->bindings())) {
+            std::fprintf(stderr, "%s\n", problem.c_str());
+        }
+    } else {
+        std::fprintf(stderr, "%s\n", createdFiles.error().message.c_str());
+    }
+
     // The OpenGL calls below move into the Render Device once it exists.
-        const int glVersion = gladLoadGL(window->glLoader());
+    const int glVersion = gladLoadGL(window->glLoader());
     if (glVersion < GLAD_MAKE_VERSION(4, 6)) {
         std::fprintf(stderr, "OpenGL 4.6 is required, but this computer has %d.%d\n",
                      GLAD_VERSION_MAJOR(glVersion), GLAD_VERSION_MINOR(glVersion));
