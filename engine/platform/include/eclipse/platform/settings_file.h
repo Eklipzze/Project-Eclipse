@@ -26,6 +26,7 @@ namespace eclipse::platform {
         Result<void> save(FileSystem& files) const;
 
         // The lines of a section, without the [Name] line. Empty if it is not there.
+        // Capital letters in the name do not matter, because players edit the file by hand.
         // If the file has a section twice, the first one counts
         std::string section(std::string_view name) const;
 
@@ -43,6 +44,11 @@ namespace eclipse::platform {
         std::string m_start = "# Project Eclipse settings\n"; // before the first section
         std::vector<Section> m_sections;
     };
+
+    // For when the player changed the bindings. Keeps every other section of settings.txt.
+    // Fails without writing if the file is there but cannot be read
+    // Implements: PF-45
+    Result<void> saveBindings(FileSystem& files, const InputBindings& bindings);
 
     // For when the game starts. Uses the bindings in settings.txt, or creates the file if
     // there is none. Returns the problems to report. The game can go on after all of them

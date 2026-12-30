@@ -25,6 +25,20 @@ namespace eclipse::platform {
             return line.substr(first + 1, last - first - 1);
         }
 
+        // Only changes A to Z, which is enough for the names of our sections
+        char lowercase(char character)
+        {
+            return character >= 'A' && character <= 'Z'
+                ? static_cast<char>(character - 'A' + 'a') : character;
+        }
+
+        // True for "Bindings" and "bindings"
+        bool isSameName(std::string_view a, std::string_view b)
+        {
+            return std::equal(a.begin(), a.end(), b.begin(), b.end(),
+                [](char x, char y) { return lowercase(x) == lowercase(y); });
+        }
+
         // Keeps the next section apart, so the file is easy to read
         void endWithEmptyLine(std::string& text)
         {
@@ -73,7 +87,7 @@ namespace eclipse::platform {
     std::string SettingsFile::section(std::string_view name) const
     {
         for (const Section& section : m_sections) {
-            if (section.name == name) {
+            if (isSameName(section.name, name)) {
                 return section.text;
             }
         }
@@ -87,7 +101,7 @@ namespace eclipse::platform {
         }
 
         const auto found = std::find_if(m_sections.begin(), m_sections.end(),
-            [&](const Section& section) { return section.name == name; });
+            [&](const Section& section) { return isSameName(section.name, name); });
         if (found == m_sections.end()) {
             endWithEmptyLine(m_sections.empty() ? m_start : m_sections.back().text);
             m_sections.push_back(
@@ -103,27 +117,34 @@ namespace eclipse::platform {
 
     std::vector<std::string> loadBindings(FileSystem& files, InputBindings& bindings)
     {
-        const bool isNew = !files.exists(kSettingsPath);
-        Result<SettingsFile> settings = SettingsFile::load(files);
-        if (!settings.hasValue()) {
-            return {settings.error().message}; // and do not save, so nothing is lost
-        }
-
         std::vector<std::string> problems;
-        if (isNew) {
-            settings.value().setSection(kBindings, bindings.toText());
-            const Result<void> saved = settings.value().save(files);
+        if (!files.exists(kSettingsPath)) {
+            const Result<void> saved = saveBindings(files, bindings);
             if (!saved.hasValue()) {
                 problems.push_back(saved.error().message);
             }
             return problems;
         }
 
+        const Result<SettingsFile> settings = SettingsFile::load(files);
+        if (!settings.hasValue()) {
+            return {settings.error().message}; // and do not save, so nothing is lost
+        }
         for (const std::string& line : bindings.fromText(settings.value().section(kBindings))) {
             problems.push_back("This line in settings.txt has a mistake, or uses an input that "
                                "another action already has: " + line);
         }
         return problems;
+    }
+
+    Result<void> saveBindings(FileSystem& files, const InputBindings& bindings)
+    {
+        Result<SettingsFile> settings = SettingsFile::load(files);
+        if (!settings.hasValue()) {
+            return settings.error(); // saving now would lose the player's other settings
+        }
+        settings.value().setSection(kBindings, bindings.toText());
+        return settings.value().save(files);
     }
 
 } // namespace eclipse::platform
