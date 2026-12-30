@@ -51,7 +51,8 @@ namespace eclipse::platform {
         virtual bool exists(const FilePath& path) const = 0;
 
         // What is directly inside a folder, sorted by name.
-        // Sorts byte by byte, so capital letters come first. Fails if the folder does not exist
+        // Sorts byte by byte, so capital letters come first. Leaves out names that the other
+        // functions refuse, such as unfinished .tmp files. Fails if the folder does not exist
         virtual Result<std::vector<FileInfo>> list(const FilePath& path) const = 0;
 
         // Reads a whole file. Fails if it is missing, is a folder or cannot be read
@@ -67,7 +68,8 @@ namespace eclipse::platform {
         virtual Result<void> writeFile(const FilePath& path, std::span<const std::byte> data) = 0;
         Result<void> writeText(const FilePath& path, std::string_view text);
 
-        // Deletes a file. Succeeds if it is already gone. Fails for folders and Install
+        // Deletes a file. Succeeds if it is already gone.
+        // Fails for folders, Install, and inside a linked folder in Mods
         virtual Result<void> remove(const FilePath& path) = 0;
 
         // The real path on this computer, to show to the player or give to another
