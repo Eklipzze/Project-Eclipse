@@ -9,6 +9,7 @@
 #include <SDL3/SDL_timer.h>
 
 #include <algorithm>
+#include <cerrno>
 #include <utility>
 #include <filesystem>
 #include <fstream>
@@ -29,6 +30,16 @@ namespace eclipse::platform {
         Error sdlError(const std::string& message)
         {
             return Error{message + ": " + SDL_GetError()};
+        }
+
+        // The same for the standard library, which only leaves the reason in errno.
+        // Set errno to 0 before the call, so an older error is never blamed
+        Error streamError(const std::string& message, int reason)
+        {
+            if (reason == 0) {
+                return Error{message};
+            }
+            return Error{message + ": " + std::generic_category().message(reason)};
         }
 
         // Creates the file, and returns only when everything is really on the disk
@@ -103,9 +114,11 @@ namespace eclipse::platform {
             {
                 // flush() gives the text to the system, which keeps it if the game crashes.
                 // A stream that failed once stays failed
+                errno = 0;
                 m_file.write(text.data(), static_cast<std::streamsize>(text.size())).flush();
                 if (!m_file) {
-                    return Error{"Could not write " + m_description};
+                    const int reason = errno; // before anything else can change it
+                    return streamError("Could not write " + m_description, reason);
                 }
                 return {};
             }
@@ -210,9 +223,11 @@ namespace eclipse::platform {
                 }
 
                 // Binary keeps Windows from changing the line endings
+                errno = 0;
                 std::ofstream file(toStdPath(target), std::ios::binary);
                 if (!file) {
-                    return Error{"Could not create " + describe(path)};
+                    const int reason = errno;
+                    return streamError("Could not create " + describe(path), reason);
                 }
                 return std::unique_ptr<FileWriter>(
                     std::make_unique<StreamFileWriter>(std::move(file), describe(path)));

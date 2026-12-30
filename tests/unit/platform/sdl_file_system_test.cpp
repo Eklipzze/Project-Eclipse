@@ -771,7 +771,8 @@ TEST_CASE("A growing file that cannot be written is an error, and stays one")
     const auto later = writer->write("two");
     writer.reset();
     REQUIRE_FALSE(locked.hasValue());
-    CHECK(locked.error().message == "Could not write logs/game.log");
-    CHECK_FALSE(later.hasValue());
+    CHECK(locked.error().message.starts_with("Could not write logs/game.log: ")); // and why
+    REQUIRE_FALSE(later.hasValue());
+    CHECK(later.error().message == "Could not write logs/game.log");
 }
 #endif
