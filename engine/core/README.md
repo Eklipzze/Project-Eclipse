@@ -10,6 +10,7 @@ Public headers are in `include/eclipse/core/`.
 | Header | What it does |
 | --- | --- |
 | `log.h` | Log messages with a level and a channel, and where they go |
+| `log_outputs.h` | Where log messages can go, such as the log file |
 
 ## Rules
 

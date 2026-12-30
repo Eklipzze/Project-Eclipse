@@ -4,8 +4,12 @@
 # Core (Layer 1): the shared services that every other part uses.
 add_library(eclipse_core STATIC
     src/log.cpp
+    src/log_file.cpp
 )
 
 target_include_directories(eclipse_core PUBLIC include)
 target_link_libraries(eclipse_core PUBLIC eclipse_platform)
+
+# Written down only once, in the main CMakeLists.txt
+target_compile_definitions(eclipse_core PRIVATE ECLIPSE_VERSION="${PROJECT_VERSION}")
 eclipse_set_warnings(eclipse_core)
