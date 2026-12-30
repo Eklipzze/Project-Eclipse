@@ -15,6 +15,7 @@ Public headers are in `include/eclipse/platform/`.
 | `input.h` | Player input as game actions, and a placeholder for tests |
 | `input_bindings.h` | Actions, contexts, and which key or button triggers what |
 | `file_system.h` | The game's folders, and reading and writing files in them |
+| `settings_file.h` | The player's `settings.txt`, and loading the key bindings from it |
 
 ## Rules
 
