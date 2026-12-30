@@ -34,6 +34,22 @@ namespace eclipse::platform {
     };
 
     /*
+    * A file that stays open and grows, such as a log. Closes when it is destroyed
+    * If the game crashes, everything written so far is still in the file. Use it from
+    * one thread at a time.
+    *
+    * Implements: NF-09
+    */
+    class FileWriter {
+    public:
+        virtual ~FileWriter() = default;
+
+        // Adds the text at the end, without changing it. After an error, a part of the text
+        // can be in the file, and every later write fails too
+        virtual Result<void> write(std::string_view text) = 0;
+    };
+
+    /*
     * Finds, reads and writes the game's files, without the caller knowing where
     * the folders are on this computer.
     *
@@ -68,6 +84,12 @@ namespace eclipse::platform {
         virtual Result<void> writeFile(const FilePath& path, std::span<const std::byte> data) = 0;
         Result<void> writeText(const FilePath& path, std::string_view text);
 
+        // Starts an empty file that can grow. An old file with this name is deleted first.
+        // Creates folders, and fails, like writeFile(). For saves and settings use
+        // writeFile(), which keeps the old file until the new one is complete.
+        // Other programs can read it while it is open, but on Windows readFile() cannot
+        virtual Result<std::unique_ptr<FileWriter>> createFile(const FilePath& path) = 0;
+
         // Deletes a file. Succeeds if it is already gone.
         // Fails for folders, Install, and inside a linked folder in Mods
         virtual Result<void> remove(const FilePath& path) = 0;
@@ -79,14 +101,14 @@ namespace eclipse::platform {
 
     /*
     * A pretend file system that tests control. The files are only in memory.
-    * Use it from one thread only.
+    * Use it from one thread only, and destroy its FileWriters first.
     */
     class PlaceholderFileSystem : public FileSystem {
     public:
         // Adds or replaces a file in any folder, even Install
         virtual void addFile(const FilePath& path, std::string_view text) = 0;
 
-        // Makes writeFile() and writeText() fail, as if the disk is full
+        // Makes everything that writes fail, also an open FileWriter, as if the disk is full
         virtual void setWritesFail(bool fail) = 0;
     };
 

@@ -246,3 +246,55 @@ TEST_CASE("Placeholder file system refuses names that are not allowed")
 
     CHECK(files->list({Folder::Mods, ""}).value().empty());
 }
+
+TEST_CASE("Placeholder file system lets a file grow")
+{
+    const std::unique_ptr<PlaceholderFileSystem> files = createPlaceholderFileSystem();
+    const FilePath path{Folder::Logs, "game.log"};
+    files->addFile(path, "a long old log");
+
+    const auto writer = files->createFile(path);
+    REQUIRE(writer.hasValue());
+    CHECK(files->readText(path).value().empty());
+
+    REQUIRE(writer.value()->write("one\n").hasValue());
+    CHECK(files->readText(path).value() == "one\n");
+    REQUIRE(writer.value()->write("two\n").hasValue());
+    CHECK(files->readText(path).value() == "one\ntwo\n");
+}
+
+TEST_CASE("Placeholder file system creates growing files only where it can write")
+{
+    const std::unique_ptr<PlaceholderFileSystem> files = createPlaceholderFileSystem();
+    files->addFile({Folder::Install, "game.txt"}, "original");
+    files->addFile({Folder::Mods, "Frost/a.txt"}, "a");
+
+    CHECK_FALSE(files->createFile({Folder::Install, "game.txt"}).hasValue());
+    CHECK_FALSE(files->createFile({Folder::Logs, ""}).hasValue());
+    CHECK_FALSE(files->createFile({Folder::Mods, "Frost"}).hasValue());
+    CHECK_FALSE(files->createFile({Folder::Mods, "Frost/a.txt/b.txt"}).hasValue());
+    CHECK_FALSE(files->createFile({Folder::Mods, "../a.txt"}).hasValue());
+
+    CHECK(files->readText({Folder::Install, "game.txt"}).value() == "original");
+    CHECK(files->readText({Folder::Mods, "Frost/a.txt"}).value() == "a");
+}
+
+TEST_CASE("Placeholder file system can fail while a file grows")
+{
+    const std::unique_ptr<PlaceholderFileSystem> files = createPlaceholderFileSystem();
+    const FilePath path{Folder::Logs, "game.log"};
+    const auto writer = files->createFile(path);
+    REQUIRE(writer.hasValue());
+    REQUIRE(writer.value()->write("one\n").hasValue());
+
+    files->setWritesFail(true);
+    CHECK_FALSE(writer.value()->write("two\n").hasValue());
+    CHECK_FALSE(files->createFile(path).hasValue());
+    CHECK(files->readText(path).value() == "one\n");
+
+    // This writer stays broken, but a new one works
+    files->setWritesFail(false);
+    CHECK_FALSE(writer.value()->write("three\n").hasValue());
+    CHECK(files->readText(path).value() == "one\n");
+    CHECK(files->createFile(path).hasValue());
+}
