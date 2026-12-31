@@ -18,6 +18,20 @@ Public headers are in `include/eclipse/platform/`.
 | `settings_file.h` | The player's `settings.txt`, and loading the key bindings from it |
 | `fixed_step.h` | Splits time into equal steps, so gameplay runs at the same speed at any frame rate |
 | `thread_name.h` | Names a thread, so we can find it in the debugger and in crash dumps |
+| `crash_handler.h` | Writes a file that shows where the game crashed |
+
+## Crash files
+
+After a crash on Windows there is a file such as `2027-01-09 18-30-05 crash.dmp` in the logs
+folder. The time is when the game started, and is the same as in the name of the log. The newest 5
+are kept. An empty crash file means that writing it took too long.
+
+To see the line that crashed, open the file in Visual Studio and choose **Debug with Native Only**.
+Visual Studio also needs the `.pdb` file from exactly the same build, so keep the `.pdb` of every
+version we give to players. It finds the file by itself on the computer that built the game.
+
+A crash dump holds a small part of the game's memory and the paths of its files, which can
+include the player's user name. Never share one publicly.
 
 ## Rules
 

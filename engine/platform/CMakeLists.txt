@@ -18,7 +18,17 @@ add_library(eclipse_platform STATIC
     src/settings_file.cpp
     src/fixed_step.cpp
     src/thread_name.cpp
+    src/crash_handler.cpp
 )
+
+
+# Crash files work completely differently on each system.
+if(WIN32)
+    target_sources(eclipse_platform PRIVATE src/crash_handler_windows.cpp)
+    target_link_libraries(eclipse_platform PRIVATE dbghelp)
+else()
+    target_sources(eclipse_platform PRIVATE src/crash_handler_linux.cpp)
+endif()
 
 target_include_directories(eclipse_platform PUBLIC include)
 target_link_libraries(eclipse_platform PRIVATE SDL3::SDL3)
