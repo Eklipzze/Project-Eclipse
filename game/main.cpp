@@ -74,11 +74,19 @@ int main()
                          createdFiles.error().message);
     }
 
+    // Input uses the window, so it comes second and is destroyed first
+    std::unique_ptr<platform::Window> window;
+    std::unique_ptr<platform::Input> input;
+
     // For errors that stop the game. Most players never see the terminal, so this also opens a
     // window. The advice is what the player can try
     const auto stopGame = [&](LogChannel channel, const std::string& problem,
                               const std::string& advice) {
         core::logError(channel, "{}", problem);
+
+        // Otherwise the error could open behind the game window
+        input.reset();
+        window.reset();
 
         std::string message = std::format("The game can't start.\n\n{}.\n\n{}", problem, advice);
         if (createdFiles.hasValue()) {
@@ -101,14 +109,14 @@ int main()
     if (!created.hasValue()) {
         return stopGame(LogChannel::Platform, created.error().message, driverAdvice);
     }
-    const std::unique_ptr<platform::Window> window = std::move(created.value());
+    window = std::move(created.value());
 
     auto createdInput = platform::createInput(*window);
     if (!createdInput.hasValue()) {
         return stopGame(LogChannel::Platform, createdInput.error().message,
                 "Restarting the computer may help.");
     }
-    const std::unique_ptr<platform::Input> input = std::move(createdInput.value());
+    input = std::move(createdInput.value());
 
     if (createdFiles.hasValue()) {
         for (const std::string& problem :
