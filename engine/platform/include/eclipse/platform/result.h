@@ -20,7 +20,7 @@ namespace eclipse::platform {
     namespace detail {
         // Reports a Result that was used wrongly, then stops the program.
         // Runs in every build, because there is no value to continue with.
-        // Replace with the engine assert once Core has logging.
+        // Not ECLIPSE_ASSERT, because that is in Core, and Platform is below Core.
         [[noreturn]] inline void stopOnResultMisuse(const std::string& message)
         {
             std::fprintf(stderr, "Result misuse: %s\n", message.c_str());
