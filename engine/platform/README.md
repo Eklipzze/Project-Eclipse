@@ -17,6 +17,7 @@ Public headers are in `include/eclipse/platform/`.
 | `file_system.h` | The game's folders, and reading and writing files in them |
 | `settings_file.h` | The player's `settings.txt`, and loading the key bindings from it |
 | `fixed_step.h` | Splits time into equal steps, so gameplay runs at the same speed at any frame rate |
+| `thread_name.h` | Names a thread, so we can find it in the debugger and in crash dumps |
 
 ## Rules
 

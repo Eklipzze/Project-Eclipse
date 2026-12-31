@@ -17,6 +17,7 @@ add_library(eclipse_platform STATIC
     src/sdl_file_system.cpp
     src/settings_file.cpp
     src/fixed_step.cpp
+    src/thread_name.cpp
 )
 
 target_include_directories(eclipse_platform PUBLIC include)
