@@ -11,6 +11,14 @@ Public headers are in `include/eclipse/core/`.
 | --- | --- |
 | `log.h` | Log messages with a level and a channel, and where they go |
 | `log_outputs.h` | Where log messages can go, such as the log file and the terminal |
+| `assert.h` | Checks for mistakes in our own code |
+
+## When to use an assertion
+
+| What went wrong | What to use |
+| --- | --- |
+| A mistake in our own code, such as an index that can never be too big | `ECLIPSE_ASSERT` |
+| Anything a player, mod, file or computer can cause, such as a missing file | `Result<T>`, or log it and go on |
 
 ## Rules
 
