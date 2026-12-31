@@ -47,19 +47,17 @@ eclipse_set_warnings(eclipse_assert_stop_test)
 
 add_test(NAME unit_assert_stop COMMAND eclipse_assert_stop_test)
 
-# Crashes on purpose, so it is also a program of its own. Linux follows with #82.
-if(WIN32)
-    add_executable(eclipse_crash_test platform/crash_test.cpp)
-    target_link_libraries(eclipse_crash_test PRIVATE eclipse_core)
-    target_include_directories(eclipse_crash_test PRIVATE ${PROJECT_SOURCE_DIR}/engine/platform/src)
-    eclipse_set_warnings(eclipse_crash_test)
+# Crashes on purpose, so it is also a program of its own.
+add_executable(eclipse_crash_test platform/crash_test.cpp)
+target_link_libraries(eclipse_crash_test PRIVATE eclipse_core)
+target_include_directories(eclipse_crash_test PRIVATE ${PROJECT_SOURCE_DIR}/engine/platform/src)
+eclipse_set_warnings(eclipse_crash_test)
 
-    foreach(kind null_pointer assertion exception invalid_parameter stack_overflow
-            thread_stack_overflow two_threads busy_threads)
-        add_test(NAME unit_crash_${kind} COMMAND ${CMAKE_COMMAND}
-            -D PROGRAM=$<TARGET_FILE:eclipse_crash_test>
-            -D KIND=${kind}
-            -D FOLDER=${CMAKE_CURRENT_BINARY_DIR}/crash_${kind}
-            -P ${CMAKE_CURRENT_SOURCE_DIR}/platform/crash_test.cmake)
-    endforeach()
-endif()
+foreach(kind null_pointer assertion exception invalid_parameter null_function
+        stack_overflow thread_stack_overflow two_threads busy_threads)
+    add_test(NAME unit_crash_${kind} COMMAND ${CMAKE_COMMAND}
+        -D PROGRAM=$<TARGET_FILE:eclipse_crash_test>
+        -D KIND=${kind}
+        -D FOLDER=${CMAKE_CURRENT_BINARY_DIR}/crash_${kind}
+        -P ${CMAKE_CURRENT_SOURCE_DIR}/platform/crash_test.cmake)
+endforeach()

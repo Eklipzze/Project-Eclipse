@@ -18,6 +18,8 @@
 
 #ifdef _MSC_VER
 #include <crtdbg.h>
+#else
+#include <sys/resource.h>
 #endif
 
 using namespace eclipse::platform;
@@ -27,6 +29,7 @@ namespace {
     // The compiler must not notice what goes wrong, or it could leave it out
     int* volatile g_nothing = nullptr;
     std::FILE* volatile g_noFile = nullptr;
+    void (*volatile g_noFunction)() = nullptr;
     volatile bool g_goOn = true;
 
     int overflowStack(int depth)
@@ -46,6 +49,8 @@ namespace {
             ECLIPSE_ASSERT(g_nothing != nullptr, "This test fails an assertion on purpose");
         } else if (kind == "exception") {
             throw std::runtime_error("Nobody catches this on purpose");
+        } else if (kind == "null_function") {
+            g_noFunction();
         } else if (kind == "stack_overflow") {
             overflowStack(0);
         } else if (kind == "thread_stack_overflow") {
@@ -89,6 +94,11 @@ int main(int argc, char** argv)
     // Otherwise a debug build shows error windows, and waits until someone closes them
     _set_abort_behavior(0, _WRITE_ABORT_MSG);
     _CrtSetReportMode(_CRT_ASSERT, 0);
+#else
+    // Otherwise the system may save a core dump of every crash. 1 instead of 0, because with 0
+    // some systems still pass the crash to a program that saves it
+    const rlimit limit = {1, 1};
+    setrlimit(RLIMIT_CORE, &limit);
 #endif
 
     // Windows user names can have letters like this one
