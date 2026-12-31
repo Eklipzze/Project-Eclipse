@@ -21,6 +21,7 @@ add_executable(eclipse_unit_tests
     platform/file_name_test.cpp
     platform/sdl_file_system_test.cpp
     platform/settings_file_test.cpp
+    platform/fixed_step_test.cpp
     core/log_test.cpp
     core/log_file_test.cpp
     core/terminal_output_test.cpp

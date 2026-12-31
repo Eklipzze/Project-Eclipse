@@ -16,6 +16,7 @@ Public headers are in `include/eclipse/platform/`.
 | `input_bindings.h` | Actions, contexts, and which key or button triggers what |
 | `file_system.h` | The game's folders, and reading and writing files in them |
 | `settings_file.h` | The player's `settings.txt`, and loading the key bindings from it |
+| `fixed_step.h` | Splits time into equal steps, so gameplay runs at the same speed at any frame rate |
 
 ## Rules
 
