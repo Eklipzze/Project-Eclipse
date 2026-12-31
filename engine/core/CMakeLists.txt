@@ -5,6 +5,7 @@
 add_library(eclipse_core STATIC
     src/log.cpp
     src/log_file.cpp
+    src/terminal_output.cpp
 )
 
 target_include_directories(eclipse_core PUBLIC include)
