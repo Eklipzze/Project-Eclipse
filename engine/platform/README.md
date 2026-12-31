@@ -20,6 +20,7 @@ Public headers are in `include/eclipse/platform/`.
 | `thread_name.h` | Names a thread, so we can find it in the debugger and in crash dumps |
 | `crash_handler.h` | Writes a file that shows where the game crashed |
 | `terminal.h` | Makes Windows terminals show the letters of every language |
+| `message_box.h` | Shows an error to the player in a small window |
 
 ## Crash files
 
@@ -50,6 +51,8 @@ To see the line, give the number after the `+` to `addr2line`:
 ```bash
 addr2line -Cfpi -e ProjectEclipse 0x2c9c
 ```
+It needs the program file from exactly the same build, so keep the one of every version we give to
+players.
 
 ### Privacy
 
