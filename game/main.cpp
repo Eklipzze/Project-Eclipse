@@ -3,6 +3,7 @@
 
 #include <eclipse/core/log.h>
 #include <eclipse/core/log_outputs.h>
+#include <eclipse/platform/crash_handler.h>
 #include <eclipse/platform/input.h>
 #include <eclipse/platform/fixed_step.h>
 #include <eclipse/platform/window.h>
@@ -52,6 +53,12 @@ int main()
             core::logger().addOutput(logFile.value());
         } else {
             core::logWarning(LogChannel::Core, "There is no log file. {}", logFile.error().message);
+        }
+
+        const auto crashHandler = platform::installCrashHandler(*createdFiles.value());
+        if (!crashHandler.hasValue()) {
+            core::logWarning(LogChannel::Platform, "Not every crash will write a crash file. {}",
+                             crashHandler.error().message);
         }
     } else {
         core::logWarning(LogChannel::Platform, "There are no settings and no log file. {}",
