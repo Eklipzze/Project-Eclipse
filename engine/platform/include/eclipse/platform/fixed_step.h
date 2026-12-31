@@ -19,6 +19,10 @@ namespace eclipse::platform {
     public:
         static constexpr int kStepsPerSecond = 60;
 
+        // The length of one step, for gameplay math such as
+        // position += velocity * kStepSeconds
+        static constexpr float kStepSeconds = 1.0f / kStepsPerSecond;
+
         // A slower frame than this makes the game slower. Otherwise the extra steps would
         // make the next frame slower too, and so on until the game is stuck
         static constexpr int kMaxSteps = 4;
