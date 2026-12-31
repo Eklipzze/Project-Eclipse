@@ -19,6 +19,7 @@ Public headers are in `include/eclipse/platform/`.
 | `fixed_step.h` | Splits time into equal steps, so gameplay runs at the same speed at any frame rate |
 | `thread_name.h` | Names a thread, so we can find it in the debugger and in crash dumps |
 | `crash_handler.h` | Writes a file that shows where the game crashed |
+| `terminal.h` | Makes Windows terminals show the letters of every language |
 
 ## Crash files
 

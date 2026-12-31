@@ -19,6 +19,7 @@ add_library(eclipse_platform STATIC
     src/fixed_step.cpp
     src/thread_name.cpp
     src/crash_handler.cpp
+    src/terminal.cpp
 )
 
 
