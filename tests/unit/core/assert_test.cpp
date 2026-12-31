@@ -27,7 +27,11 @@ namespace {
     // is logged until the end of the test
     class GoesOn {
     public:
-        GoesOn() { logger().addOutput(m_stored); }
+        GoesOn()
+        {
+            forgetFailedAssertions();
+            logger().addOutput(m_stored);
+        }
         ~GoesOn()
         {
             logger().removeOutput(m_stored);
@@ -84,6 +88,15 @@ TEST_CASE("Each place is logged only once")
     REQUIRE(log.messages().size() == 2);
     CHECK(log.messages()[0].text.find("First place, 0") != std::string::npos);
     CHECK(log.messages()[1].text.find("Second place, 0") != std::string::npos);
+}
+
+TEST_CASE("A failure in one test doesn't hide the same failure in the next")
+{
+    for (int i = 0; i < 2; ++i) {
+        const GoesOn log;
+        ECLIPSE_ASSERT(i < 0, "Same place");
+        CHECK(log.messages().size() == 1);
+    }
 }
 
 TEST_CASE("The condition is checked exactly once, and the values only when needed")

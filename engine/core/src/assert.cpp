@@ -24,6 +24,23 @@ namespace eclipse::core {
 #else
         std::atomic<bool> g_assertionsStop = true;
 #endif
+
+        // File, line and column
+        using Place = std::tuple<std::string, std::uint_least32_t, std::uint_least32_t>;
+
+        struct FailedPlaces {
+            std::mutex mutex;
+            std::set<Place> places;
+        };
+
+        FailedPlaces& failedPlaces()
+        {
+            // Never destroyed, so assertions also work during shutdown.
+            // This is why it uses new without delete
+            static FailedPlaces* failed = new FailedPlaces();
+            return *failed;
+        }
+
     } // namespace
 
     bool setAssertionsStop(bool stop)
@@ -31,17 +48,19 @@ namespace eclipse::core {
         return g_assertionsStop.exchange(stop);
     }
 
+    void forgetFailedAssertions()
+    {
+        FailedPlaces& failed = failedPlaces();
+        const std::lock_guard lock(failed.mutex);
+        failed.places.clear();
+    }
+
     namespace detail {
         bool isFirstFailure(const std::source_location& place)
         {
-            // Never destroyed, so assertions also work during shutdown.
-            // This is why it uses new without delete
-            using Place = std::tuple<std::string, std::uint_least32_t, std::uint_least32_t>;
-            static std::mutex* mutex = new std::mutex();
-            static std::set<Place>* places = new std::set<Place>();
-
-            const std::lock_guard lock(*mutex);
-            return places->emplace(place.file_name(), place.line(), place.column()).second;
+            FailedPlaces& failed = failedPlaces();
+            const std::lock_guard lock(failed.mutex);
+            return failed.places.emplace(place.file_name(), place.line(), place.column()).second;
         }
 
         void reportFailure(std::string_view condition, const std::source_location& place,

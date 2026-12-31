@@ -35,3 +35,10 @@ target_include_directories(eclipse_unit_tests PRIVATE
 eclipse_set_warnings(eclipse_unit_tests)
 
 add_test(NAME unit_tests COMMAND eclipse_unit_tests)
+
+# A program of its own, because a failed assertion stops the whole program.
+add_executable(eclipse_assert_stop_test core/assert_stop_test.cpp)
+target_link_libraries(eclipse_assert_stop_test PRIVATE eclipse_core)
+eclipse_set_warnings(eclipse_assert_stop_test)
+
+add_test(NAME unit_assert_stop COMMAND eclipse_assert_stop_test)

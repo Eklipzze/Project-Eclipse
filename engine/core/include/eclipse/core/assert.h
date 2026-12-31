@@ -10,6 +10,9 @@
 #include <utility>
 
 /*
+* The message is required, because it explains the check to whoever sees it fail.
+*
+* The condition is checked in every build, so keep it cheap. The other values are only used
 * For things that can only go wrong through a mistake in our own code. For anything that a
 * player, mod, file or computer can cause, use Result<T>, or log it and go on.
 *
