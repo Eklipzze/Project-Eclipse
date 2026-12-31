@@ -36,11 +36,13 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 
 # --- Release builds ---------------------------------------------------------
-# Debug symbols, so a crash dump from a player shows the line that crashed. /DEBUG turns
+# Debug symbols, so a crash file from a player shows the line that crashed. /DEBUG turns
 # off two optimizations, so turn them back on.
 if(MSVC)
     add_compile_options("$<$<CONFIG:Release>:/Zi>")
     add_link_options("$<$<CONFIG:Release>:/DEBUG;/OPT:REF;/OPT:ICF>")
+else()
+    add_compile_options("$<$<CONFIG:Release>:-g>")
 endif()
 
 # --- Dependencies -----------------------------------------------------------

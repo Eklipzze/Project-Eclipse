@@ -23,16 +23,38 @@ Public headers are in `include/eclipse/platform/`.
 
 ## Crash files
 
-After a crash on Windows there is a file such as `2027-01-09 18-30-05 crash.dmp` in the logs
-folder. The time is when the game started, and is the same as in the name of the log. The newest 5
-are kept. An empty crash file means that writing it took too long.
+After a crash there is a file such as `2027-01-09 18-30-05 crash.dmp` in the logs folder, or
+`crash.txt` on Linux. The time is when the game started, and is the same as in the name of the log.
+The newest 5 are kept. An empty or incomplete crash file means that writing it took too long.
+
+### Windows
 
 To see the line that crashed, open the file in Visual Studio and choose **Debug with Native Only**.
 Visual Studio also needs the `.pdb` file from exactly the same build, so keep the `.pdb` of every
 version we give to players. It finds the file by itself on the computer that built the game.
 
-A crash dump holds a small part of the game's memory and the paths of its files, which can
-include the player's user name. Never share one publicly.
+### Linux
+
+The report says what happened, in which thread, and which functions were running:
+
+```text
+The game crashed with SIGSEGV, it used memory that does not belong to it
+Thread: ProjectEclipse
+
+Where it was, with the newest function first:
+/home/player/game/ProjectEclipse(+0x2c9c)[0x5cb9aafecc9c]
+```
+
+To see the line, give the number after the `+` to `addr2line`:
+
+```bash
+addr2line -Cfpi -e ProjectEclipse 0x2c9c
+```
+
+### Privacy
+
+A crash file holds the paths of the game's files, which can include the player's user name. A crash
+dump also holds a small part of the game's memory. Never share one publicly.
 
 ## Rules
 

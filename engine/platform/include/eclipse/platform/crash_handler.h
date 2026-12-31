@@ -11,7 +11,8 @@ namespace eclipse::platform {
 
     /*
     * From now on, a crash writes a file into the logs folder that shows where it happened.
-    * On Windows it is a crash dump (.dmp), which Visual Studio can open.
+    * On Windows it is a crash dump (.dmp), which Visual Studio can open. On Linux it is a
+    * short text (.txt), and the README explains how to find the line with it.
     *
     * Call it once from the main thread, as soon as there is a file system. Also deletes old
     * crash files, and keeps the newest 5. The game works the same if this fails.
