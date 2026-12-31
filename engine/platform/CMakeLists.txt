@@ -20,6 +20,7 @@ add_library(eclipse_platform STATIC
     src/thread_name.cpp
     src/crash_handler.cpp
     src/terminal.cpp
+    src/message_box.cpp
 )
 
 

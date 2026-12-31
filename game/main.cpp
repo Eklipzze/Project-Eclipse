@@ -6,6 +6,7 @@
 #include <eclipse/platform/crash_handler.h>
 #include <eclipse/platform/input.h>
 #include <eclipse/platform/fixed_step.h>
+#include <eclipse/platform/message_box.h>
 #include <eclipse/platform/window.h>
 #include <eclipse/platform/file_system.h>
 #include <eclipse/platform/settings_file.h>
@@ -15,6 +16,7 @@
 
 #include <chrono>
 #include <cstdlib>
+#include <format>
 #include <memory>
 #include <utility>
 #include <string>
@@ -72,19 +74,49 @@ int main()
                          createdFiles.error().message);
     }
 
+    // Input uses the window, so it comes second and is destroyed first
+    std::unique_ptr<platform::Window> window;
+    std::unique_ptr<platform::Input> input;
+
+    // For errors that stop the game. Most players never see the terminal, so this also opens a
+    // window. The advice is what the player can try
+    const auto stopGame = [&](LogChannel channel, const std::string& problem,
+                              const std::string& advice) {
+        core::logError(channel, "{}", problem);
+
+        // Otherwise the error could open behind the game window
+        input.reset();
+        window.reset();
+
+        std::string message = std::format("The game can't start.\n\n{}.\n\n{}", problem, advice);
+        if (createdFiles.hasValue()) {
+            const auto logs = createdFiles.value()->fullPath({platform::Folder::Logs, ""});
+            if (logs.hasValue()) {
+                message += std::format("\n\nIf you ask for help, send the newest log from:\n{}",
+                                       logs.value());
+            }
+        }
+
+        const auto shown = platform::showError("Project Eclipse", message);
+        if (!shown.hasValue()) {
+            core::logWarning(LogChannel::Platform, "{}", shown.error().message);
+        }
+        return EXIT_FAILURE;
+    };
+    const std::string driverAdvice = "Updating the graphics driver may help.";
+
     auto created = platform::createWindow({});
     if (!created.hasValue()) {
-        core::logError(LogChannel::Platform, "{}", created.error().message);
-        return EXIT_FAILURE;
+        return stopGame(LogChannel::Platform, created.error().message, driverAdvice);
     }
-    const std::unique_ptr<platform::Window> window = std::move(created.value());
+    window = std::move(created.value());
 
     auto createdInput = platform::createInput(*window);
     if (!createdInput.hasValue()) {
-        core::logError(LogChannel::Platform, "{}", createdInput.error().message);
-        return EXIT_FAILURE;
+        return stopGame(LogChannel::Platform, createdInput.error().message,
+                "Restarting the computer may help.");
     }
-    const std::unique_ptr<platform::Input> input = std::move(createdInput.value());
+    input = std::move(createdInput.value());
 
     if (createdFiles.hasValue()) {
         for (const std::string& problem :
@@ -96,10 +128,10 @@ int main()
     // The OpenGL calls below move into the Render Device once it exists.
     const int glVersion = gladLoadGL(window->glLoader());
     if (glVersion < GLAD_MAKE_VERSION(4, 6)) {
-        core::logError(LogChannel::Presentation,
-                       "OpenGL 4.6 is required, but this computer has {}.{}",
-                       GLAD_VERSION_MAJOR(glVersion), GLAD_VERSION_MINOR(glVersion));
-        return EXIT_FAILURE;
+        return stopGame(LogChannel::Presentation,
+                std::format("OpenGL 4.6 is required, but this computer has {}.{}",
+                GLAD_VERSION_MAJOR(glVersion), GLAD_VERSION_MINOR(glVersion)),
+                driverAdvice);
     }
 
     core::logInfo(LogChannel::Presentation, "OpenGL {} | {}",

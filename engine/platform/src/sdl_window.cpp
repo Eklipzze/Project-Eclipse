@@ -89,8 +89,7 @@ namespace eclipse::platform {
                 // This is not a full version check: on Linux the lookup always succeeds,
                 // but there SDL already fails above if 4.6 is missing.
                 if (!SDL_GL_GetProcAddress("glSpecializeShader")) {
-                    return Error{"This computer does not support OpenGL 4.6. "
-                                 "Updating the graphics driver may help"};
+                    return Error{"This computer does not support OpenGL 4.6"};
                 }
 
                 // Some drivers refuse to change vsync. The game can still run, and
