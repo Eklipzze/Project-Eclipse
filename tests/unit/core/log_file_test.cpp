@@ -155,7 +155,7 @@ TEST_CASE("A logs folder that cannot be used is an error")
     files->addFile({Folder::Logs, "2026-01-01 10-00-00.log"}, "old");
     files->setWritesFail(true);
 
-    const auto log = createLogFile(*files);
+    const auto log = createLogFile(*files, std::chrono::system_clock::now());
     REQUIRE_FALSE(log.hasValue());
     CHECK(log.error().message.starts_with("Could not write logs/"));
     CHECK(namesOfLogs(*files).size() == 1);
@@ -199,7 +199,7 @@ TEST_CASE("Log files work in a real folder, also when an old one is still in use
     }
 
     {
-        const auto log = createLogFile(*files.value());
+        const auto log = createLogFile(*files.value(), std::chrono::system_clock::now());
         REQUIRE(log.hasValue());
         log.value()->write({LogLevel::Error, LogChannel::Core, someTime(), "The last line"});
     } // closes it, because readText() needs that on Windows

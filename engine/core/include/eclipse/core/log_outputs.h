@@ -7,6 +7,7 @@
 #include <eclipse/platform/file_system.h>
 #include <eclipse/platform/result.h>
 
+#include <chrono>
 #include <memory>
 #include <string>
 
@@ -19,10 +20,12 @@ namespace eclipse::core {
 
     // Starts a new file in the Logs folder, and deletes the oldest logs so that 10 are left.
     // Fails if the folder cannot be used. If writing fails later, for example because the
-    // disk is full, the output says so once in the terminal and then does nothing
+    // disk is full, the output says so once in the terminal and then does nothing.
+    // The start time goes into the name of the file
     //
     // Implements: NF-09
-    platform::Result<std::shared_ptr<LogOutput>> createLogFile(platform::FileSystem& files);
+    platform::Result<std::shared_ptr<LogOutput>> createLogFile(
+        platform::FileSystem& files, std::chrono::system_clock::time_point startTime);
 
 
     // Writes to the terminal that started the game. Warnings and errors go to stderr, and

@@ -60,10 +60,10 @@ namespace eclipse::platform {
             std::chrono::floor<std::chrono::seconds>(time), end)});
     }
 
-    Result<void> installCrashHandler(FileSystem& files)
+    Result<void> installCrashHandler(FileSystem& files,
+                                     std::chrono::system_clock::time_point startTime)
     {
-        const Result<std::string> path =
-            prepareCrashFile(files, std::chrono::system_clock::now());
+        const Result<std::string> path = prepareCrashFile(files, startTime);
         if (!path.hasValue()) {
             return path.error();
         }

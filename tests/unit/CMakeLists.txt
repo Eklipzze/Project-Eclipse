@@ -53,7 +53,8 @@ if(WIN32)
     target_include_directories(eclipse_crash_test PRIVATE ${PROJECT_SOURCE_DIR}/engine/platform/src)
     eclipse_set_warnings(eclipse_crash_test)
 
-    foreach(kind null_pointer assertion exception stack_overflow two_threads)
+    foreach(kind null_pointer assertion exception invalid_parameter stack_overflow
+            thread_stack_overflow two_threads busy_threads)
         add_test(NAME unit_crash_${kind} COMMAND ${CMAKE_COMMAND}
             -D PROGRAM=$<TARGET_FILE:eclipse_crash_test>
             -D KIND=${kind}

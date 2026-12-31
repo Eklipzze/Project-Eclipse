@@ -5,6 +5,8 @@
 
 #include <eclipse/platform/file_system.h>
 
+#include <chrono>
+
 namespace eclipse::platform {
 
     /*
@@ -14,10 +16,14 @@ namespace eclipse::platform {
     * Call it once from the main thread, as soon as there is a file system. Also deletes old
     * crash files, and keeps the newest 5. The game works the same if this fails.
     *
-    * Windows ends the game without a crash file for a few kinds of crash, such as when it
-    * finds damaged memory. A stack overflow only leaves a file in the main thread.
+    * The start time goes into the name of the file. Use the same one for the log, so the two
+    * are easy to match.
+    *
+    * Windows ends the game without a crash file when it finds damaged memory, such as a write
+    * past the end of an array on the stack. No program can prevent that from the inside.
     *
     * Implements: NF-09
     */
-    Result<void> installCrashHandler(FileSystem& files);
+    Result<void> installCrashHandler(FileSystem& files,
+                                     std::chrono::system_clock::time_point startTime);
 } // namespace eclipse::platform

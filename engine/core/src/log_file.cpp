@@ -156,10 +156,11 @@ namespace eclipse::core {
             std::make_shared<LogFile>(std::move(writer.value()), std::move(reportProblem)));
     }
 
-    platform::Result<std::shared_ptr<LogOutput>> createLogFile(platform::FileSystem& files)
+    platform::Result<std::shared_ptr<LogOutput>> createLogFile(
+        platform::FileSystem& files, std::chrono::system_clock::time_point startTime)
     {
         // Not the log, because the log is what does not work
-        return createLogFileAt(files, std::chrono::system_clock::now(),
+        return createLogFileAt(files, startTime,
             [](const std::string& problem) { std::fprintf(stderr, "%s\n", problem.c_str()); });
     }
 } // namespace eclipse::core

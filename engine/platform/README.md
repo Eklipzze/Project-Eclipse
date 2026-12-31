@@ -23,7 +23,8 @@ Public headers are in `include/eclipse/platform/`.
 ## Crash files
 
 After a crash on Windows there is a file such as `2027-01-09 18-30-05 crash.dmp` in the logs
-folder. The time is when the game started, so it matches the log. The newest 5 are kept.
+folder. The time is when the game started, and is the same as in the name of the log. The newest 5
+are kept. An empty crash file means that writing it took too long.
 
 To see the line that crashed, open the file in Visual Studio and choose **Debug with Native Only**.
 Visual Studio also needs the `.pdb` file from exactly the same build, so keep the `.pdb` of every

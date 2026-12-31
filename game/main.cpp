@@ -45,19 +45,22 @@ int main()
     // The log comes first, so it also has the problems of everything after it
     core::logger().addOutput(core::createTerminalOutput());
 
+    // The log and the crash file both have this time in their name
+    const auto startTime = std::chrono::system_clock::now();
+
     // The game also works without its files, so nothing here stops it
     auto createdFiles = platform::createFileSystem();
     if (createdFiles.hasValue()) {
-        const auto logFile = core::createLogFile(*createdFiles.value());
+        const auto logFile = core::createLogFile(*createdFiles.value(), startTime);
         if (logFile.hasValue()) {
             core::logger().addOutput(logFile.value());
         } else {
             core::logWarning(LogChannel::Core, "There is no log file. {}", logFile.error().message);
         }
 
-        const auto crashHandler = platform::installCrashHandler(*createdFiles.value());
+        const auto crashHandler = platform::installCrashHandler(*createdFiles.value(), startTime);
         if (!crashHandler.hasValue()) {
-            core::logWarning(LogChannel::Platform, "Not every crash will write a crash file. {}",
+            core::logWarning(LogChannel::Platform, "A crash will not leave a file. {}",
                              crashHandler.error().message);
         }
     } else {

@@ -16,12 +16,17 @@
 #include <string>
 #include <thread>
 
+#ifdef _MSC_VER
+#include <crtdbg.h>
+#endif
+
 using namespace eclipse::platform;
 
 namespace {
 
     // The compiler must not notice what goes wrong, or it could leave it out
     int* volatile g_nothing = nullptr;
+    std::FILE* volatile g_noFile = nullptr;
     volatile bool g_goOn = true;
 
     int overflowStack(int depth)
@@ -43,6 +48,21 @@ namespace {
             throw std::runtime_error("Nobody catches this on purpose");
         } else if (kind == "stack_overflow") {
             overflowStack(0);
+        } else if (kind == "thread_stack_overflow") {
+            std::thread([] { overflowStack(0); }).join();
+        } else if (kind == "invalid_parameter") {
+            std::fclose(g_noFile);
+        } else if (kind == "busy_threads") {
+            // The dump must not wait for a thread that is just reserving memory
+            for (int i = 0; i < 32; ++i) {
+                std::thread([] {
+                    while (g_goOn) {
+                        std::free(std::malloc(100));
+                    }
+                }).detach();
+            }
+            std::this_thread::sleep_for(std::chrono::milliseconds(50));
+            *g_nothing = 1;
         } else if (kind == "two_threads") {
             // The second one fails while the first is still writing the file
             std::thread first([] { std::abort(); });
@@ -63,8 +83,9 @@ int main(int argc, char** argv)
     }
 
 #ifdef _MSC_VER
-    // Otherwise a debug build shows an error window, and waits until someone closes it
+    // Otherwise a debug build shows error windows, and waits until someone closes them
     _set_abort_behavior(0, _WRITE_ABORT_MSG);
+    _CrtSetReportMode(_CRT_ASSERT, 0);
 #endif
 
     // Windows user names can have letters like this one
@@ -76,7 +97,7 @@ int main(int argc, char** argv)
         return 0;
     }
 
-    const Result<void> installed = installCrashHandler(*files.value());
+    const Result<void> installed = installCrashHandler(*files.value(), std::chrono::system_clock::now());
     if (!installed.hasValue()) {
         std::fprintf(stderr, "%s\n", installed.error().message.c_str());
         return 0;
