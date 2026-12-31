@@ -84,6 +84,12 @@ namespace eclipse::platform {
             }
         }
 
+        // The list holds where each function goes on after its call. One less is the call itself
+        void* findCall(void* returnAddress)
+        {
+            return static_cast<std::byte*>(returnAddress) - 1;
+        }
+
         void writeReport(int signal, const ucontext_t& context)
         {
             // Only this user may read it
@@ -112,13 +118,19 @@ namespace eclipse::platform {
             if (crashedAt == nullptr) {
                 // It called a function that is null, such as a missing one of OpenGL. The list
                 // can't continue from there, but the caller is still on top of the stack
-                functions[0] = *reinterpret_cast<void**>(context.uc_mcontext.gregs[REG_RSP]);
+                functions[0] = findCall(*reinterpret_cast<void**>(context.uc_mcontext.gregs[REG_RSP]));
                 count = 1;
             } else {
                 // The first functions belong to this handler, so start where the crash was
                 const auto found = std::find(functions.begin(), functions.begin() + count, crashedAt);
                 if (found != functions.begin() + count) {
                     first = static_cast<int>(found - functions.begin());
+                }
+
+                // The first one is exactly where the crash was, so it stays as it is
+                for (int i = first + 1; i < count; ++i) {
+                    void*& function = functions[static_cast<std::size_t>(i)];
+                    function = findCall(function);
                 }
             }
             backtrace_symbols_fd(functions.data() + first, count - first, file);

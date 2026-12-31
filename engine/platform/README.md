@@ -51,9 +51,6 @@ To see the line, give the number after the `+` to `addr2line`:
 addr2line -Cfpi -e ProjectEclipse 0x2c9c
 ```
 
-It needs the program file from exactly the same build, so keep the one of every version we give to
-players. From the second line of the list on, the line can be the one after the call.
-
 ### Privacy
 
 A crash file holds the paths of the game's files, which can include the player's user name. A crash
