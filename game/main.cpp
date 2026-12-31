@@ -22,8 +22,11 @@ void GLAD_API_PTR onGlDebugMessage(GLenum, GLenum, GLuint id, GLenum severity, G
                                    const GLchar* message, const void*)
 {
     if (severity != GL_DEBUG_SEVERITY_NOTIFICATION) {
-        eclipse::core::logWarning(eclipse::core::LogChannel::Presentation,
-                    "OpenGL message {}: {}", id, message);
+        // High is for real errors, and the rest for things like slow or outdated calls
+        const auto level = severity == GL_DEBUG_SEVERITY_HIGH ? eclipse::core::LogLevel::Error
+                                                              : eclipse::core::LogLevel::Warning;
+        eclipse::core::logger().log(level, eclipse::core::LogChannel::Presentation,
+                                    "OpenGL message {}: {}", id, message);
     }
 }
 #endif
