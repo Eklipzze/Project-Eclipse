@@ -23,6 +23,7 @@ add_executable(eclipse_unit_tests
     platform/settings_file_test.cpp
     core/log_test.cpp
     core/log_file_test.cpp
+    core/terminal_output_test.cpp
 )
 
 target_link_libraries(eclipse_unit_tests PRIVATE eclipse_core SDL3::SDL3 doctest::doctest)

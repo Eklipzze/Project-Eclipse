@@ -23,4 +23,11 @@ namespace eclipse::core {
     //
     // Implements: NF-09
     platform::Result<std::shared_ptr<LogOutput>> createLogFile(platform::FileSystem& files);
+
+
+    // Writes to the terminal that started the game. Warnings and errors go to stderr, and
+    // the rest to stdout
+    //
+    // Implements: TF-08
+    std::shared_ptr<LogOutput> createTerminalOutput();
 } // namespace eclipse::core
