@@ -49,7 +49,10 @@ namespace {
         } else if (kind == "stack_overflow") {
             overflowStack(0);
         } else if (kind == "thread_stack_overflow") {
-            std::thread([] { overflowStack(0); }).join();
+            std::thread([] {
+                prepareThreadForCrashes();
+                overflowStack(0);
+            }).join();
         } else if (kind == "invalid_parameter") {
             std::fclose(g_noFile);
         } else if (kind == "busy_threads") {

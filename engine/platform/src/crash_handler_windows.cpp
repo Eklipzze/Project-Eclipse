@@ -4,6 +4,7 @@
 #include "crash_file.h"
 
 #include <eclipse/platform/thread_name.h>
+#include <eclipse/platform/crash_handler.h>
 
 #define NOMINMAX
 #define WIN32_LEAN_AND_MEAN
@@ -53,29 +54,30 @@ namespace eclipse::platform {
             // Other threads may be busy, and nothing they do matters now
             SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY_TIME_CRITICAL);
 
-            // A dump of the running game would pause all other threads. If one of them is just
-            // reserving memory, the game would wait for it forever. A snapshot pauses nothing
-            constexpr auto kContents = static_cast<PSS_CAPTURE_FLAGS>(
-                PSS_CAPTURE_VA_CLONE | PSS_CAPTURE_THREADS | PSS_CAPTURE_THREAD_CONTEXT
-                | PSS_CREATE_USE_VM_ALLOCATIONS);
-            HPSS snapshot = nullptr;
-            if (PssCaptureSnapshot(GetCurrentProcess(), kContents, CONTEXT_ALL, &snapshot)
-                != ERROR_SUCCESS) {
-                return;
-            }
-
             const HANDLE file = CreateFileW(g_path->c_str(), GENERIC_WRITE, 0, nullptr,
                                             CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
             if (file == INVALID_HANDLE_VALUE) {
                 return;
             }
 
-            MINIDUMP_EXCEPTION_INFORMATION info = {};
-            info.ThreadId = g_crashedThread;
-            info.ExceptionPointers = g_crash;
-            MINIDUMP_CALLBACK_INFORMATION callback = {onDumpQuestion, nullptr};
-            const BOOL written = MiniDumpWriteDump(snapshot, GetCurrentProcessId(), file,
-                                                   MiniDumpNormal, &info, nullptr, &callback);
+            // A dump of the running game would pause all other threads. If one of them is just
+            // reserving memory, the game would wait for it forever. A snapshot pauses nothing
+            constexpr auto kContents = static_cast<PSS_CAPTURE_FLAGS>(
+                PSS_CAPTURE_VA_CLONE | PSS_CAPTURE_THREADS | PSS_CAPTURE_THREAD_CONTEXT
+                | PSS_CREATE_USE_VM_ALLOCATIONS);
+            HPSS snapshot = nullptr;
+            BOOL written = FALSE;
+            if (PssCaptureSnapshot(GetCurrentProcess(), kContents, CONTEXT_ALL, &snapshot)
+                == ERROR_SUCCESS) {
+                MINIDUMP_EXCEPTION_INFORMATION info = {};
+                info.ThreadId = g_crashedThread;
+                info.ExceptionPointers = g_crash;
+                MINIDUMP_CALLBACK_INFORMATION callback = {onDumpQuestion, nullptr};
+                written = MiniDumpWriteDump(snapshot, GetCurrentProcessId(), file,
+                                            MiniDumpNormal, &info, nullptr, &callback);
+                PssFreeSnapshot(GetCurrentProcess(), snapshot);
+            }
+
             CloseHandle(file);
             if (!written) {
                 DeleteFileW(g_path->c_str());
@@ -94,7 +96,7 @@ namespace eclipse::platform {
             TerminateProcess(GetCurrentProcess(), g_crash->ExceptionRecord->ExceptionCode);
         }
 
-        // After a stack overflow, the crashed thread has no room left to write the dump.
+        // After a stack overflow, the crashed thread has only enough room to wake the helper.
         // After any other crash it writes the dump itself, because it may hold a lock that
         // another thread would wait for
         bool isStackOverflow()
@@ -149,8 +151,18 @@ namespace eclipse::platform {
         }
     } // namespace
 
+    void prepareThreadForCrashes()
+    {
+        // In bytes. The newest Windows works without this, but older versions don't.
+        // An error is ignored, because it only matters after a stack overflow
+        ULONG reserve = 64 * 1024;
+        (void)SetThreadStackGuarantee(&reserve);
+    }
+
     Result<void> startCrashHandler(const std::string& path)
     {
+        prepareThreadForCrashes();
+
         // From UTF-8, because a user name can have any letters
         g_path = new std::wstring(
             std::filesystem::path(std::u8string(path.begin(), path.end())).wstring());
