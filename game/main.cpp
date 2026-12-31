@@ -9,6 +9,7 @@
 #include <eclipse/platform/window.h>
 #include <eclipse/platform/file_system.h>
 #include <eclipse/platform/settings_file.h>
+#include <eclipse/platform/terminal.h>
 
 #include <glad/gl.h>
 
@@ -41,6 +42,9 @@ int main()
     namespace core = eclipse::core;
     namespace platform = eclipse::platform;
     using core::LogChannel;
+
+    // Before the log, which writes to the terminal
+    const platform::Utf8Terminal utf8Terminal;
 
     // The log comes first, so it also has the problems of everything after it
     core::logger().addOutput(core::createTerminalOutput());

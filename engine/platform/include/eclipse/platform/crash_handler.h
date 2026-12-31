@@ -26,7 +26,7 @@ namespace eclipse::platform {
     */
     Result<void> installCrashHandler(FileSystem& files,
                                      std::chrono::system_clock::time_point startTime);
-    
+
     // Keeps some stack free, so a stack overflow in the current thread can still leave a crash
     // file. Call it first in the function that the thread runs, together with setThreadName().
     // The main thread doesn't need it, because installCrashHandler() does the same

@@ -24,6 +24,7 @@ add_executable(eclipse_unit_tests
     platform/fixed_step_test.cpp
     platform/thread_name_test.cpp
     platform/crash_file_test.cpp
+    platform/terminal_test.cpp
     core/log_test.cpp
     core/log_file_test.cpp
     core/terminal_output_test.cpp
