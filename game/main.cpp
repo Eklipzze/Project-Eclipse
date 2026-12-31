@@ -4,12 +4,14 @@
 #include <eclipse/core/log.h>
 #include <eclipse/core/log_outputs.h>
 #include <eclipse/platform/input.h>
+#include <eclipse/platform/fixed_step.h>
 #include <eclipse/platform/window.h>
 #include <eclipse/platform/file_system.h>
 #include <eclipse/platform/settings_file.h>
 
 #include <glad/gl.h>
 
+#include <chrono>
 #include <cstdlib>
 #include <memory>
 #include <utility>
@@ -99,9 +101,22 @@ int main()
     glEnable(GL_DEPTH_TEST);
     glClearColor(0.05f, 0.04f, 0.08f, 1.0f);
 
+    // Starts here, so the time it took to load does not count
+    platform::FixedStep fixedStep;
+    auto lastFrame = std::chrono::steady_clock::now();
+
     while (!window->closeRequested()) {
         window->processEvents();
         input->update();
+
+        const auto now = std::chrono::steady_clock::now();
+        const int steps = fixedStep.advance(now - lastFrame);
+        lastFrame = now;
+
+        for (int step = 0; step < steps; ++step) {
+            // Gameplay goes here. Input::pressed() is true for one frame, which can have no
+            // step or several, so gameplay has to remember a press until its next step
+        }
 
         const platform::Size size = window->sizeInPixels();
         glViewport(0, 0, size.width, size.height);
