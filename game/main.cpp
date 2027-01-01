@@ -7,6 +7,7 @@
 #include <eclipse/platform/input.h>
 #include <eclipse/platform/fixed_step.h>
 #include <eclipse/platform/message_box.h>
+#include <eclipse/platform/os_info.h>
 #include <eclipse/platform/window.h>
 #include <eclipse/platform/file_system.h>
 #include <eclipse/platform/settings_file.h>
@@ -73,6 +74,10 @@ int main()
         core::logWarning(LogChannel::Platform, "There are no settings and no log file. {}",
                          createdFiles.error().message);
     }
+
+    const platform::ComputerInfo computer = platform::computerInfo();
+    core::logInfo(LogChannel::Platform, "{} | {} threads | {:.1f} GB memory", computer.processor,
+                  computer.threads, computer.memory / 1024.0);
 
     // Input uses the window, so it comes second and is destroyed first
     std::unique_ptr<platform::Window> window;
