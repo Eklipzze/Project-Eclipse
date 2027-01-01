@@ -24,8 +24,9 @@ Public headers are in `include/eclipse/core/`.
 | Turning | A positive turn around Y goes from forward to the left |
 | Order | In `a * b`, `b` happens first |
 
-Always include `eclipse/core/math.h`, never GLM itself. The header also changes a setting of GLM, and
-two files with different settings would not agree on what a new vector contains.
+Always include `eclipse/core/math.h`, never GLM itself, so everyone finds these rules and the
+directions. New vectors start at zero, because Core's `CMakeLists.txt` turns that on for every part
+that uses Core.
 
 Models in glTF files face +Z, so the Asset Pipeline has to turn them around.
 

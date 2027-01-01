@@ -3,10 +3,6 @@
 
 #pragma once
 
-// Without this, a new glm::vec3 holds random numbers. With it, vectors start at zero, and
-// matrices and rotations start as "no change"
-#define GLM_FORCE_CTOR_INIT
-
 #include <glm/glm.hpp>
 #include <glm/gtc/constants.hpp>
 #include <glm/gtc/matrix_transform.hpp>
