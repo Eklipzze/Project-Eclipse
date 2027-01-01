@@ -33,10 +33,6 @@ Linux:
       libibus-1.0-dev libudev-dev
   ```
 
-You do not need to install vcpkg. The first configure downloads a pinned copy and builds
-the libraries listed in `vcpkg.json`, so it needs an internet connection and takes a few
-minutes.
-
 ## Build and run
 
 On Windows, use a **Developer PowerShell for VS 2022**. The build commands are the same everywhere:
