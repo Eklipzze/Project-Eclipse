@@ -12,6 +12,22 @@ Public headers are in `include/eclipse/core/`.
 | `log.h` | Log messages with a level and a channel, and where they go |
 | `log_outputs.h` | Where log messages can go, such as the log file and the terminal |
 | `assert.h` | Checks for mistakes in our own code |
+| `math.h` | Vectors, matrices and rotations (GLM), and the directions |
+
+## Math rules
+
+| What | Rule |
+| --- | --- |
+| Distance | 1 unit is 1 meter |
+| Angles | Radians. Write `glm::radians(90.0f)` for 90 degrees |
+| Directions | X is right, Y is up, and -Z is forward |
+| Turning | A positive turn around Y goes from forward to the left |
+| Order | In `a * b`, `b` happens first |
+
+Always include `eclipse/core/math.h`, never GLM itself. The header also changes a setting of GLM, and
+two files with different settings would not agree on what a new vector contains.
+
+Models in glTF files face +Z, so the Asset Pipeline has to turn them around.
 
 ## When to use an assertion
 

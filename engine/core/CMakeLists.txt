@@ -10,7 +10,8 @@ add_library(eclipse_core STATIC
 )
 
 target_include_directories(eclipse_core PUBLIC include)
-target_link_libraries(eclipse_core PUBLIC eclipse_platform)
+# GLM is PUBLIC, because math.h includes it
+target_link_libraries(eclipse_core PUBLIC eclipse_platform glm::glm-header-only)
 
 # Written down only once, in the main CMakeLists.txt
 target_compile_definitions(eclipse_core PRIVATE ECLIPSE_VERSION="${PROJECT_VERSION}")

@@ -10,13 +10,12 @@
 #include <utility>
 
 /*
-* The message is required, because it explains the check to whoever sees it fail.
-*
-* The condition is checked in every build, so keep it cheap. The other values are only used
 * For things that can only go wrong through a mistake in our own code. For anything that a
 * player, mod, file or computer can cause, use Result<T>, or log it and go on.
 *
 *   ECLIPSE_ASSERT(health >= 0, "Health is {}", health);
+*
+* The message is required, because it explains the check to whoever sees it fail.
 *
 * If the condition is false, this logs an error. A development build then stops. A release
 * build goes on, and logs each place in the code only once.

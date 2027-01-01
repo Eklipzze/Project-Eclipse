@@ -51,6 +51,9 @@ endif()
 # 3.2.12 added the whole wheel steps that sdl_input.cpp uses.
 find_package(SDL3 3.2.12 CONFIG REQUIRED)
 
+# GLM: vectors, matrices and rotations
+find_package(glm CONFIG REQUIRED)
+
 # GLAD: OpenGL function loader (generated code, committed to the repo).
 add_library(glad STATIC external/glad/src/gl.c)
 target_include_directories(glad SYSTEM PUBLIC external/glad/include)
