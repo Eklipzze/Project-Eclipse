@@ -15,3 +15,19 @@ TEST_CASE("osName returns a supported operating system")
     CAPTURE(name);
     CHECK(supported);
 }
+
+
+TEST_CASE("computerInfo describes this computer")
+{
+    const eclipse::platform::ComputerInfo computer = eclipse::platform::computerInfo();
+    CAPTURE(computer.processor);
+
+    // Every computer that runs our tests tells its name
+    REQUIRE_FALSE(computer.processor.empty());
+    CHECK(computer.processor != "Unknown processor");
+    CHECK(computer.processor.front() != ' ');
+    CHECK(computer.processor.back() != ' ');
+
+    CHECK(computer.threads >= 1);
+    CHECK(computer.memory >= 1024); // in MiB. Less means the unit is wrong
+}
