@@ -2,6 +2,7 @@
 // All rights reserved. See the LICENSE file in the main folder of the project.
 
 #include <eclipse/platform/os_info.h>
+#include "processor_name.h"
 
 #include <SDL3/SDL_cpuinfo.h>
 #include <SDL3/SDL_platform.h>
@@ -18,7 +19,6 @@ namespace eclipse::platform {
 
     namespace {
 
-        // Returns an empty text if the system doesn't tell
         std::string processorName()
         {
 #ifdef _WIN32
@@ -27,21 +27,33 @@ namespace eclipse::platform {
             const LSTATUS status = RegGetValueA(HKEY_LOCAL_MACHINE,
                 "HARDWARE\\DESCRIPTION\\System\\CentralProcessor\\0", "ProcessorNameString",
                 RRF_RT_REG_SZ, nullptr, name, &size);
-            return status == ERROR_SUCCESS ? name : "";
+            return cleanProcessorName(status == ERROR_SUCCESS ? name : "");
 #else
-            // Has a line such as "model name : AMD Ryzen 7 5800X" for every thread
             std::ifstream file("/proc/cpuinfo");
-            std::string line;
-            while (std::getline(file, line)) {
-                const std::size_t colon = line.find(':');
-                if (line.starts_with("model name") && colon != std::string::npos) {
-                    return line.substr(colon + 1);
-                }
-            }
-            return "";
+            return findProcessorName(file);
 #endif
         }
     } // namespace
+
+    std::string cleanProcessorName(std::string name)
+    {
+        name.erase(0, name.find_first_not_of(' '));
+        name.erase(name.find_last_not_of(' ') + 1);
+        return name.empty() ? "Unknown processor" : name;
+    }
+
+    std::string findProcessorName(std::istream& cpuinfo)
+    {
+        // Has a line such as "model name : AMD Ryzen 7 5800X" for every thread
+        std::string line;
+        while (std::getline(cpuinfo, line)) {
+            const std::size_t colon = line.find(':');
+            if (line.starts_with("model name") && colon != std::string::npos) {
+                return cleanProcessorName(line.substr(colon + 1));
+            }
+        }
+        return cleanProcessorName("");
+    }
 
     const char* osName()
     {
@@ -50,14 +62,6 @@ namespace eclipse::platform {
 
     ComputerInfo computerInfo()
     {
-        // Some processors fill the rest of their name with spaces
-        std::string name = processorName();
-        name.erase(0, name.find_first_not_of(' '));
-        name.erase(name.find_last_not_of(' ') + 1);
-        if (name.empty()) {
-            name = "Unknown processor";
-        }
-
-        return {name, SDL_GetNumLogicalCPUCores(), SDL_GetSystemRAM()};
+        return {processorName(), SDL_GetNumLogicalCPUCores(), SDL_GetSystemRAM()};
     }
 } // namespace eclipse::platform
