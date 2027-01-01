@@ -7,6 +7,7 @@ add_library(eclipse_core STATIC
     src/log_file.cpp
     src/terminal_output.cpp
     src/assert.cpp
+    src/transform.cpp
 )
 
 target_include_directories(eclipse_core PUBLIC include)
