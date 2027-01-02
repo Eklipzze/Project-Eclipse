@@ -87,6 +87,24 @@ TEST_CASE("Combining a parent and a child is the same as multiplying their matri
     CHECK(isClose((parent * child).matrix(), parent.matrix() * child.matrix()));
 }
 
+TEST_CASE("The inverse undoes a Transform, in both orders")
+{
+    const Transform transform = exampleParent();
+
+    CHECK(isClose((transform.inverse() * transform).matrix(), glm::mat4(1.0f)));
+    CHECK(isClose((transform * transform.inverse()).matrix(), glm::mat4(1.0f)));
+}
+
+TEST_CASE("The inverse of a camera gives its view matrix")
+{
+    Transform camera;
+    camera.position = glm::vec3(2.0f, 1.7f, -4.0f);
+    camera.rotation = glm::angleAxis(glm::radians(90.0f), kUp); // looks to the left
+
+    const glm::mat4 view = glm::lookAt(camera.position, camera.position - kRight, kUp);
+    CHECK(isClose(camera.inverse().matrix(), view));
+}
+
 TEST_CASE("A rotation keeps its length after many combinations")
 {
     Transform step;
