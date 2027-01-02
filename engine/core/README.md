@@ -13,6 +13,7 @@ Public headers are in `include/eclipse/core/`.
 | `log_outputs.h` | Where log messages can go, such as the log file and the terminal |
 | `assert.h` | Checks for mistakes in our own code |
 | `math.h` | Vectors, matrices and rotations (GLM), and the directions |
+| `transform.h` | Position, rotation and scale, and combining them with a parent |
 
 ## Math rules
 
