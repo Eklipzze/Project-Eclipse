@@ -129,7 +129,7 @@ The full layout is described in section 13.1 of the Design Document. Empty folde
 Start every new C++ file with this notice, above `#pragma once`:
 
 ```cpp
-// Copyright (c) 2026 Blaine Pavlock and the Project Eclipse contributors.
+// Copyright (c) 2027 Blaine Pavlock and the Project Eclipse contributors.
 // All rights reserved. See the LICENSE file in the main folder of the project.
 ```
 

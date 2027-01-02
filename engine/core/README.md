@@ -16,6 +16,7 @@ Public headers are in `include/eclipse/core/`.
 | `transform.h` | Position, rotation and scale, and combining them with a parent |
 | `bounds.h` | Boxes and spheres around things, and what the camera can see |
 | `random.h` | Random numbers from a seed, such as for loot and encounters |
+| `memory.h` | Memory that is counted by category, and warns when one goes over its budget |
 
 ## Math rules
 

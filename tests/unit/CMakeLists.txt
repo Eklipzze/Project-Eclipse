@@ -33,6 +33,7 @@ add_executable(eclipse_unit_tests
     core/transform_test.cpp
     core/bounds_test.cpp
     core/random_test.cpp
+    core/memory_test.cpp
 )
 
 target_link_libraries(eclipse_unit_tests PRIVATE eclipse_core SDL3::SDL3 doctest::doctest)
