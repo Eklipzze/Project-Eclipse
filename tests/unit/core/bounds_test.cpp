@@ -131,6 +131,21 @@ TEST_CASE("A box that is moved and turned still contains everything that was ins
     CHECK(Box{}.toParent(transform).isEmpty());
 }
 
+TEST_CASE("A sphere moves, turns and grows with a Transform")
+{
+    Transform transform;
+    transform.position = glm::vec3(10.0f, 0.0f, 0.0f);
+    transform.rotation = glm::angleAxis(glm::radians(90.0f), kUp);
+    transform.scale = 2.0f;
+
+    // 3 m ahead becomes 6 m ahead, then 6 m to the left, then 10 m more to the right
+    const Sphere moved = Sphere{kForward * 3.0f, 1.5f}.toParent(transform);
+    CHECK(glm::distance(moved.center, glm::vec3(4.0f, 0.0f, 0.0f)) < 0.0001f);
+    CHECK(moved.radius == 3.0f);
+
+    CHECK(Sphere{}.toParent(transform).isEmpty());
+}
+
 TEST_CASE("The camera sees what is in view or partly in view")
 {
     const glm::vec3 inView(0.0f, 0.0f, -10.0f);
@@ -166,6 +181,23 @@ TEST_CASE("The camera sees something that is all around it")
     // Such as the room it is in. All corners are out of view
     CHECK(kFrustum.canSee(boxAt(glm::vec3(0.0f), 500.0f)));
     CHECK(kFrustum.canSee(Sphere{glm::vec3(0.0f), 500.0f}));
+}
+
+TEST_CASE("A camera without a far side sees things at any distance")
+{
+    Transform camera;
+    camera.position = glm::vec3(2000.0f, 50.0f, -3000.0f);
+    camera.rotation = glm::angleAxis(glm::radians(30.0f), kUp);
+    const Frustum frustum(glm::infinitePerspective(glm::radians(90.0f), 1.0f, 0.1f)
+                          * camera.inverse().matrix());
+
+    const glm::vec3 farAhead = camera.toParent(kForward * 100'000.0f);
+    CHECK(frustum.canSee(boxAt(farAhead, 1.0f)));
+    CHECK(frustum.canSee(Sphere{farAhead, 1.0f}));
+
+    const glm::vec3 behind = camera.toParent(kForward * -10.0f);
+    CHECK_FALSE(frustum.canSee(boxAt(behind, 1.0f)));
+    CHECK_FALSE(frustum.canSee(Sphere{behind, 1.0f}));
 }
 
 TEST_CASE("The camera never sees an empty box or sphere")

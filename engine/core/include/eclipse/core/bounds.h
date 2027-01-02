@@ -44,6 +44,9 @@ namespace eclipse::core {
         // Makes the sphere just big enough for the point. The center stays where it is, except
         // that an empty sphere moves to the point
         void include(const glm::vec3& point);
+
+        // The same sphere after the Transform, like Box::toParent(). Always fits exactly
+        Sphere toParent(const Transform& transform) const;
     };
 
     /*

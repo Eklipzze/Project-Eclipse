@@ -70,6 +70,14 @@ namespace eclipse::core {
         radius = std::max(radius, glm::distance(center, point));
     }
 
+    Sphere Sphere::toParent(const Transform& transform) const
+    {
+        if (isEmpty()) {
+            return *this;
+        }
+        return {transform.toParent(center), radius * transform.scale};
+    }
+
     bool overlap(const Box& a, const Box& b)
     {
         return !a.isEmpty() && !b.isEmpty()
@@ -106,7 +114,10 @@ namespace eclipse::core {
 
         // Otherwise distanceTo() would not be in meters
         for (glm::vec4& plane : m_planes) {
-            plane /= glm::length(glm::vec3(plane));
+            const float length = glm::length(glm::vec3(plane));
+
+            // A camera that sees forever has no far side. Everything is then inside of it
+            plane = length > 0.0f ? plane / length : glm::vec4(0.0f, 0.0f, 0.0f, 1.0f);
         }
     }
 
