@@ -20,7 +20,7 @@ namespace {
 
 TEST_CASE("A positive turn around Y goes from forward to the left")
 {
-    const float angle = glm::radians(90.0f);
+    constexpr float angle = glm::radians(90.0f);
 
     const glm::quat rotation = glm::angleAxis(angle, kUp);
     CHECK(isClose(rotation * kForward, -kRight));
