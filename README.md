@@ -45,8 +45,8 @@ cmake --build --preset default
 Then run the game:
 
 ```
-.\build\default\Debug\ProjectEclipse.exe     # Windows
-./build/default/ProjectEclipse                # Linux
+.\build\default-Windows\Debug\ProjectEclipse.exe     # Windows
+./build/default-Linux/ProjectEclipse                  # Linux
 ```
 
 You should get an empty dark window. Close it with the X button.
