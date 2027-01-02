@@ -16,7 +16,7 @@ on:
 
 env:
   # The build folder the "default" preset uses (see CMakePresets.json).
-  build: '${{ github.workspace }}/build/default'
+  build: '${{ github.workspace }}/build/default-Windows'
 
 permissions:
   contents: read
