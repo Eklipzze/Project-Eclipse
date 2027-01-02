@@ -16,8 +16,8 @@ namespace eclipse::core {
     *   if (random.chance(0.25f)) { ... }
     *
     * Every system has its own Random with its own seed, so a new random number in one system
-    * doesn't change the others. Pass it by reference, because a copy gives the same numbers
-    * again.
+    * doesn't change the others. It can't be copied, because a copy would give the same numbers
+    * again. Pass it by reference.
     *
     * Use only one random number per statement. In add(random.next(), random.next()), each
     * compiler may choose which one comes first.
@@ -25,6 +25,10 @@ namespace eclipse::core {
     class Random {
     public:
         explicit Random(std::uint64_t seed);
+        Random(const Random&) = delete;
+        Random& operator=(const Random&) = delete;
+        Random(Random&&) = default;
+        Random& operator=(Random&&) = default;
 
         // A whole number from lowest to highest. Both can come up, and all are equally likely
         int between(int lowest, int highest);

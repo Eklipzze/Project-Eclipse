@@ -36,6 +36,9 @@ namespace eclipse::core {
     int Random::between(int lowest, int highest)
     {
         ECLIPSE_ASSERT(lowest <= highest, "There is no number from {} to {}", lowest, highest);
+        if (lowest > highest) {
+            return lowest;
+        }
 
         // Without a sign, because the distance can be too large for an int
         const auto start = static_cast<std::uint32_t>(lowest);

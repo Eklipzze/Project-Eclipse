@@ -3,6 +3,8 @@
 
 #include <eclipse/core/random.h>
 
+#include "assert_settings.h"
+
 #include <doctest/doctest.h>
 
 #include <array>
@@ -10,6 +12,7 @@
 #include <cstdint>
 #include <initializer_list>
 #include <limits>
+#include <type_traits>
 
 using namespace eclipse::core;
 
@@ -92,6 +95,19 @@ TEST_CASE("The smallest and largest ranges work")
     CHECK(negative < 600);
 }
 
+TEST_CASE("A backward range gives the first number in a release build")
+{
+    Random random(1);
+
+    const bool before = setAssertionsStop(false);
+    const int oneApart = random.between(5, 4); // the same size as the range with every int
+    const int further = random.between(10, 0);
+    setAssertionsStop(before);
+
+    CHECK(oneApart == 5);
+    CHECK(further == 10);
+}
+
 TEST_CASE("Fractions are spread evenly from 0 to 1, and never reach 1")
 {
     Random random(1);
@@ -143,4 +159,12 @@ TEST_CASE("Restoring the state continues with the same numbers")
     for (const std::uint32_t number : numbers) {
         CHECK(loaded.next() == number);
     }
+}
+
+TEST_CASE("A Random can be moved, but not copied")
+{
+    CHECK_FALSE(std::is_copy_constructible_v<Random>);
+    CHECK_FALSE(std::is_copy_assignable_v<Random>);
+    CHECK(std::is_move_constructible_v<Random>);
+    CHECK(std::is_move_assignable_v<Random>);
 }
