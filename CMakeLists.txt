@@ -84,3 +84,12 @@ if(ECLIPSE_BUILD_TESTS)
     add_subdirectory(tests/unit)
     add_subdirectory(tests/integration)
 endif()
+
+# --- Spike for #98, never merged --------------------------------------------
+find_package(EnTT CONFIG REQUIRED)
+add_executable(spike_entt spikes/entt/main.cpp)
+target_link_libraries(spike_entt PRIVATE eclipse_core EnTT::EnTT)
+eclipse_set_warnings(spike_entt)
+
+# "cmake --build --preset release --target run_spike_entt" builds and runs it
+add_custom_target(run_spike_entt COMMAND spike_entt)
