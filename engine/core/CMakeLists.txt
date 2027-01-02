@@ -8,6 +8,7 @@ add_library(eclipse_core STATIC
     src/terminal_output.cpp
     src/assert.cpp
     src/transform.cpp
+    src/bounds.cpp
 )
 
 target_include_directories(eclipse_core PUBLIC include)
