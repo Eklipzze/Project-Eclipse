@@ -28,6 +28,10 @@ namespace eclipse::core {
         // such as from "1 m in front of me" to a place in the world. And the other way around
         glm::vec3 toParent(const glm::vec3& point) const;
         glm::vec3 fromParent(const glm::vec3& point) const;
+
+        // The Transform that undoes this one. A camera needs it, because its view matrix is
+        // cameraInWorld.inverse().matrix()
+        Transform inverse() const;
     };
 
     // Combines the two, so the result goes from the space of the child directly to the space

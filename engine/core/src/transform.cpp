@@ -29,6 +29,19 @@ namespace eclipse::core {
         return glm::conjugate(rotation) * (point - position) / scale;
     }
 
+    Transform Transform::inverse() const
+    {
+        ECLIPSE_ASSERT(scale > 0.0f, "The scale of a Transform is {}", scale);
+
+        Transform result;
+        result.rotation = glm::conjugate(rotation);
+        result.scale = 1.0f / scale;
+
+        // Where the center of the parent is in our own space
+        result.position = fromParent(glm::vec3(0.0f));
+        return result;
+    }
+
     Transform operator*(const Transform& parent, const Transform& child)
     {
         Transform result;
