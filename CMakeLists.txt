@@ -84,3 +84,14 @@ if(ECLIPSE_BUILD_TESTS)
     add_subdirectory(tests/unit)
     add_subdirectory(tests/integration)
 endif()
+
+
+# --- Spike for #100, never merged -------------------------------------------
+find_package(recastnavigation CONFIG REQUIRED)
+add_executable(spike_recast spikes/recast/main.cpp)
+target_link_libraries(spike_recast PRIVATE eclipse_core RecastNavigation::Recast
+                                           RecastNavigation::Detour)
+eclipse_set_warnings(spike_recast)
+
+# "cmake --build --preset release --target run_spike_recast" builds and runs it
+add_custom_target(run_spike_recast COMMAND spike_recast)
