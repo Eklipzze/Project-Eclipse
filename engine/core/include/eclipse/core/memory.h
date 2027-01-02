@@ -10,19 +10,19 @@
 
 namespace eclipse::core {
     // What the memory is used for. Each one has a budget, from Section 12.7 of the Design
-    // Document. When adding one, also change kMemoryCategoryCount and memory()
+    // Document. When adding one, also add it in memory(). Forgetting that does not compile
     enum class MemoryCategory {
         MeshesAndTextures, // only what is in normal memory, not on the graphics card
         Cells,             // the loaded part of the world
-        Engine,            // everything without a category of its own
+        Engine,            // for parts that fit nowhere else. Memory that isn't counted is not here
         Physics,
         Audio,
         Gameplay,          // also the ECS
         Navigation,
-        ScriptingAndUi
+        ScriptingAndUi,
+        Count              // not a category. Always the last one, so it is how many there are
     };
-
-    inline constexpr std::size_t kMemoryCategoryCount = 8;
+    inline constexpr auto kMemoryCategoryCount = static_cast<std::size_t>(MemoryCategory::Count);
 
     /*
     * Normal memory that counts how much of it is in use. Going over the budget logs a warning,
