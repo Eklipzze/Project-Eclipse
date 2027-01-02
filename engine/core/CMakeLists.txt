@@ -9,6 +9,7 @@ add_library(eclipse_core STATIC
     src/assert.cpp
     src/transform.cpp
     src/bounds.cpp
+    src/random.cpp
 )
 
 target_include_directories(eclipse_core PUBLIC include)

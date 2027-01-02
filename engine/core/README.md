@@ -15,6 +15,7 @@ Public headers are in `include/eclipse/core/`.
 | `math.h` | Vectors, matrices and rotations (GLM), and the directions |
 | `transform.h` | Position, rotation and scale, and combining them with a parent |
 | `bounds.h` | Boxes and spheres around things, and what the camera can see |
+| `random.h` | Random numbers from a seed, such as for loot and encounters |
 
 ## Math rules
 
