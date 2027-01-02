@@ -84,3 +84,12 @@ if(ECLIPSE_BUILD_TESTS)
     add_subdirectory(tests/unit)
     add_subdirectory(tests/integration)
 endif()
+
+# --- Spike for #99, never merged --------------------------------------------
+find_package(Jolt CONFIG REQUIRED)
+add_executable(spike_jolt spikes/jolt/main.cpp)
+target_link_libraries(spike_jolt PRIVATE eclipse_core Jolt::Jolt)
+eclipse_set_warnings(spike_jolt)
+
+# "cmake --build --preset release --target run_spike_jolt" builds and runs it
+add_custom_target(run_spike_jolt COMMAND spike_jolt)

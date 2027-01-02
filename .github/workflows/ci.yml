@@ -71,3 +71,9 @@ jobs:
       
       - name: Test
         run: ctest --preset default
+
+      # Only for the spike in #99, never merged
+      - name: Run the Jolt spike as a release build
+        run: |
+          cmake --preset release
+          cmake --build --preset release --target run_spike_jolt
