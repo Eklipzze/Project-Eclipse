@@ -31,6 +31,7 @@ add_executable(eclipse_unit_tests
     core/assert_test.cpp
     core/math_test.cpp
     core/transform_test.cpp
+    core/bounds_test.cpp
 )
 
 target_link_libraries(eclipse_unit_tests PRIVATE eclipse_core SDL3::SDL3 doctest::doctest)

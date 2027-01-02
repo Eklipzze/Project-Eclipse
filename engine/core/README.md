@@ -14,6 +14,7 @@ Public headers are in `include/eclipse/core/`.
 | `assert.h` | Checks for mistakes in our own code |
 | `math.h` | Vectors, matrices and rotations (GLM), and the directions |
 | `transform.h` | Position, rotation and scale, and combining them with a parent |
+| `bounds.h` | Boxes and spheres around things, and what the camera can see |
 
 ## Math rules
 
